@@ -29,6 +29,7 @@ function onOpen() {
     .addItem('연결 열쇠 새로 만들기', 'newKey')
     .addSeparator()
     .addItem('안내 메일 초안 켜기 (메일 보낼 계정으로)', 'mailOn')
+    .addItem('지금 초안 만들기 (바로 확인)', 'draftsNow')
     .addItem('안내 메일 초안 끄기', 'mailOff')
     .addToUi();
 }
@@ -212,17 +213,20 @@ function removeMyTriggers_() {
 
 /** 5분마다 자동 실행: 처리일은 있고 안내메일 칸이 빈 줄마다 초안을 하나 만듭니다. */
 function makeDrafts() {
+  var out = { made: 0, bad: 0, waiting: 0, skipped: 0, already: 0, busy: false };
   var lock = LockService.getScriptLock();
-  if (!lock.tryLock(5000)) return;
+  if (!lock.tryLock(5000)) { out.busy = true; return out; }
   try {
     var sh = getSheet_(), last = sh.getLastRow();
-    if (last < 2) return;
+    if (last < 2) return out;
     var v = sh.getRange(2, 1, last - 1, HEADERS.length).getDisplayValues(), made = 0;
     for (var i = 0; i < v.length && made < MAX_DRAFTS; i++) {
       var r = v[i];
-      if (!r[0] || !r[DONE_COL - 1] || r[MAIL_COL - 1]) continue;
+      if (!r[0]) continue;
+      if (!r[DONE_COL - 1]) { out.waiting++; continue; }
+      if (r[MAIL_COL - 1]) { if (r[MAIL_COL - 1] === '건너뜀') out.skipped++; else out.already++; continue; }
       var to = r[9];
-      if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to)) { sh.getRange(i + 2, MAIL_COL).setValue('주소 확인 필요'); continue; }
+      if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to)) { sh.getRange(i + 2, MAIL_COL).setValue('주소 확인 필요'); out.bad++; continue; }
       var kind = r[4] === 'custom' && r[6] ? r[6] : r[5];
       var subject = '[학사종합지원센터] 민원 처리 완료 안내 (접수번호 ' + r[0] + ')';
       var body = '안녕하세요. 학사종합지원센터입니다.\n\n'
@@ -233,9 +237,30 @@ function makeDrafts() {
       sh.getRange(i + 2, MAIL_COL).setValue('초안 ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'));
       made++;
     }
+    out.made = made;
+    return out;
   } finally {
     lock.releaseLock();
   }
+}
+
+/** 메뉴에서 바로 실행: 지금 로그인한 계정의 임시보관함에 초안을 만들고, 결과를 알려 줍니다. */
+function draftsNow() {
+  var ui = SpreadsheetApp.getUi();
+  var me = Session.getEffectiveUser().getEmail();
+  var o = makeDrafts();
+  if (o.busy) { ui.alert('다른 작업이 진행 중입니다. 잠시 뒤 다시 눌러 주세요.'); return; }
+  var on = false, t = ScriptApp.getProjectTriggers();
+  for (var i = 0; i < t.length; i++) if (t[i].getHandlerFunction() === 'makeDrafts') on = true;
+  ui.alert('안내 메일 초안 결과',
+    '초안을 만든 계정: ' + me + '\n\n'
+    + '방금 만든 초안: ' + o.made + '건\n'
+    + '이미 만들어 둔 건: ' + o.already + '건\n'
+    + '켜기 전에 완료해서 건너뛴 건: ' + o.skipped + '건 (안내메일 칸의 「건너뜀」을 지우면 만들어집니다)\n'
+    + '이메일 주소가 이상한 건: ' + o.bad + '건\n'
+    + '아직 처리 완료 전인 건: ' + o.waiting + '건 (처리일 칸이 비어 있음)\n\n'
+    + '이 계정의 자동 만들기: ' + (on ? '켜져 있음 (5분마다)' : '꺼져 있음 → 「안내 메일 초안 켜기」를 눌러 주세요'),
+    ui.ButtonSet.OK);
 }
 
 /* ---------- 우편함 설정 ---------- */
