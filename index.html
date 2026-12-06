@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>업무 오피스 3D</title>
+<link href="https://fonts.googleapis.com/css2?family=Nanum+Brush+Script&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#7A6046;--ink:#4A3A2C;--mute:#8A7B68;--line:#E3D7C4;--bg:#F6F1EA}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:'Noto Sans KR',system-ui,sans-serif}
+button,input{font-family:inherit}
+button:focus-visible,input:focus{outline:3px solid #D9C2A0;outline-offset:2px}
+.pill{min-height:44px;box-sizing:border-box;padding:0 18px;border-radius:22px;border:2px solid var(--line);background:#FFFDF8;color:var(--ink);font-size:15px;font-weight:500;display:flex;align-items:center}
+button.pill{cursor:pointer}
+.card{box-sizing:border-box;background:#FFFDF8;border:2px solid var(--line);border-radius:18px;padding:20px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<canvas id="scene" aria-label="내 자리에서 바라본 사무실. 정면에 KFL팀, 사범대팀, 민원팀 책상, 왼쪽 벽에 캘린더 화이트보드, 오른쪽 벽에 접수함 서랍장이 있다." style="position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab"></canvas>
+
+<div id="nogl" class="hide" style="position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-size:17px;line-height:1.6">이 기기에서는 3D 화면을 그릴 수 없습니다. 다른 브라우저나 컴퓨터에서 열어 주세요.</div>
+
+<div style="position:fixed;right:0;top:0;box-sizing:border-box;padding:16px 24px;display:flex;align-items:center;gap:10px">
+<div id="viewTitle" class="hide"></div><div id="today" class="hide"></div><button id="lockBtn" type="button" class="hide">잠금</button>
+<button id="inboxBtn" type="button" aria-label="접수함" title="접수함" style="position:relative;width:48px;height:48px;box-sizing:border-box;border-radius:24px;border:2px solid #E0C9A6;background:#FFFAF3;color:#8F7354;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l1.5 3h5L16 13h5"/><path d="M5.5 5h13L21 13v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5z"/></svg>
+<span id="inboxBadge" aria-hidden="true" class="hide" style="position:absolute;top:-6px;right:-6px;min-width:22px;height:22px;box-sizing:border-box;padding:0 6px;border-radius:11px;border:2px solid #FFFAF3;background:#BC7F62;color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center"></span>
+</button>
+<button id="setBtn" type="button" aria-label="설정" title="설정" style="position:relative;width:48px;height:48px;box-sizing:border-box;border-radius:24px;border:2px solid #E0C9A6;background:#FFFAF3;color:#8F7354;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+</button>
+</div>
+
+<div id="teamCard" class="hide" style="position:fixed;left:50%;bottom:28px;width:560px;max-width:92%;transform:translateX(-50%);box-sizing:border-box;padding:16px 18px;border-radius:18px;border:2px solid rgba(224,201,166,.7);background:rgba(255,253,248,.5);display:flex;flex-direction:column;gap:10px;font-size:13px">
+<div style="display:flex;align-items:center;gap:10px">
+<h2 id="teamName" style="flex:1 1 0;min-width:0;margin:0;font-size:17px;font-weight:700;color:var(--ink)"></h2>
+<span id="teamPct" style="flex-shrink:0;font-size:17px;font-weight:700;color:var(--navy)"></span>
+<button id="teamBack" type="button" class="hide" style="min-height:32px;padding:0 10px;flex-shrink:0;border-radius:8px;border:2px solid rgba(224,201,166,.9);background:rgba(255,255,255,.6);color:var(--ink);font-size:12px;font-weight:700;cursor:pointer">내 자리로</button>
+</div>
+<div id="teamBar" role="img" style="height:12px;border-radius:6px;background:rgba(224,201,166,.45);overflow:hidden"><div id="teamBarIn" style="height:100%;border-radius:6px;background:var(--navy)"></div></div>
+<div id="teamSum" style="font-weight:700;color:var(--ink)"></div>
+<div id="teamRooms" style="display:flex;flex-direction:column;gap:6px"></div>
+</div>
+
+<div id="drawerCard" class="card hide" style="position:fixed;top:80px;right:24px;width:44%;max-width:520px;min-width:300px;max-height:calc(100% - 120px);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:13px">
+<div style="display:flex;align-items:center;gap:8px">
+<button id="drawerBack" type="button" class="hide" aria-label="접수함 전체로" style="width:32px;height:32px;flex-shrink:0;border-radius:8px;border:2px solid var(--line);background:#fff;color:var(--ink);font-size:14px;cursor:pointer">←</button>
+<h2 id="drawerTitle" style="flex:1 1 0;min-width:0;margin:0;font-size:17px;font-weight:700;overflow-wrap:anywhere"></h2>
+<span id="drawerSummary" style="flex-shrink:0;font-size:12px;font-weight:700;color:var(--mute)"></span>
+<button id="drawerClose" type="button" style="min-height:32px;padding:0 10px;flex-shrink:0;border-radius:8px;border:2px solid var(--line);background:#fff;color:var(--ink);font-size:12px;font-weight:700;cursor:pointer">닫기</button>
+</div>
+<div id="drawerList" style="display:flex;flex-direction:column;gap:8px"></div>
+</div>
+
+<div id="editor" class="hide" style="z-index:5;position:fixed;inset:0;background:rgba(74,58,44,.32);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box">
+<div role="dialog" aria-modal="true" aria-labelledby="edTitle" class="card" style="width:400px;max-width:100%;max-height:100%;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:13px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+<h2 id="edTitle" style="margin:0;font-size:16px;font-weight:700"></h2>
+<button id="edClose" type="button" style="min-height:34px;padding:0 12px;border-radius:8px;border:2px solid var(--line);background:#fff;color:var(--ink);font-size:13px;font-weight:700;cursor:pointer">닫기</button>
+</div>
+<div id="edItems" style="display:flex;flex-direction:column;gap:6px"></div>
+<div id="edFormTitle" style="padding-top:10px;border-top:1px solid var(--line);font-size:12px;font-weight:700;color:var(--mute)">새 일정</div>
+<input id="edText" type="text" aria-label="일정 내용" placeholder="일정 내용" autocomplete="off" style="height:38px;padding:0 10px;box-sizing:border-box;border-radius:8px;border:2px solid var(--line);font-size:14px;color:var(--ink);background:#fff;min-width:0;font-family:inherit">
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--mute)">시작 날짜<input id="edStart" type="date" style="height:36px;padding:0 8px;box-sizing:border-box;border-radius:8px;border:2px solid var(--line);font-size:14px;color:var(--ink);background:#fff;min-width:0;font-family:inherit;font-size:13px"></label>
+<label style="display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;color:var(--mute)">끝나는 날짜<input id="edEnd" type="date" style="height:36px;padding:0 8px;box-sizing:border-box;border-radius:8px;border:2px solid var(--line);font-size:14px;color:var(--ink);background:#fff;min-width:0;font-family:inherit;font-size:13px"></label>
+</div>
+<div id="edTypes" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px"></div>
+<div style="display:flex;gap:8px">
+<button id="edCancel" type="button" class="hide" style="flex:1 1 0;min-height:38px;border-radius:8px;border:2px solid var(--navy);background:#fff;color:var(--navy);font-size:14px;font-weight:700;cursor:pointer">수정 취소</button>
+<button id="edAdd" type="button" style="flex:1 1 0;min-height:38px;border:none;border-radius:8px;background:var(--navy);color:#fff;font-size:14px;font-weight:700;cursor:pointer">적기</button>
+</div>
+</div>
+</div>
+
+<div id="journal" class="hide" style="z-index:6;position:fixed;inset:0;background:rgba(74,58,44,.32);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box">
+<div role="dialog" aria-modal="true" aria-label="업무 일지" class="card" style="width:1040px;max-width:100%;height:82%;padding:0;overflow:hidden;display:flex">
+<aside id="jSide" style="box-sizing:border-box;flex-shrink:0;border-right:2px solid var(--line);background:#FBF6EE;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px">
+<span id="jSideTitle" style="font-size:14px;font-weight:700">이전 기록</span>
+<button id="jToggle" type="button" style="width:32px;height:32px;flex-shrink:0;border-radius:8px;border:2px solid var(--line);background:#fff;color:var(--ink);font-size:13px;cursor:pointer"></button>
+</div>
+<div id="jList" style="flex:1 1 0;overflow-y:auto;padding:0 10px 10px;display:flex;flex-direction:column;gap:6px"></div>
+</aside>
+<section style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:10px;padding:16px">
+<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px">
+<input id="jDate" type="date" aria-label="일지 날짜" style="height:38px;padding:0 10px;box-sizing:border-box;border-radius:8px;border:2px solid var(--line);font-size:14px;color:var(--ink);background:#fff;min-width:0;font-family:inherit;font-size:15px;font-weight:700">
+<div style="display:flex;gap:6px">
+<button id="jNew" type="button" style="min-height:36px;padding:0 12px;border:none;border-radius:8px;background:var(--navy);color:#fff;font-size:13px;font-weight:700;cursor:pointer">새 일지</button>
+<button id="jDel" type="button" style="min-height:36px;padding:0 12px;border-radius:8px;border:2px solid var(--line);background:#fff;color:#B5654A;font-size:13px;font-weight:700;cursor:pointer">삭제</button>
+<button id="jClose" type="button" style="min-height:36px;padding:0 12px;border-radius:8px;border:2px solid var(--line);background:#fff;color:var(--ink);font-size:13px;font-weight:700;cursor:pointer">닫기</button>
+</div>
+</div>
+<textarea id="jText" aria-label="일지 내용" placeholder="오늘 한 일, 내일 할 일, 메모를 적어 두세요" style="flex:1 1 0;resize:none;padding:14px;line-height:1.7;box-sizing:border-box;border-radius:8px;border:2px solid var(--line);font-size:14px;color:var(--ink);background:#fff;min-width:0;font-family:inherit;font-size:15px;border-radius:12px"></textarea>
+<div style="font-size:12px;color:var(--mute)">적는 즉시 이 브라우저에 저장됩니다.</div>
+</section>
+</div>
+</div>
+
+<div id="records" class="hide" style="z-index:6;position:fixed;inset:0;background:rgba(74,58,44,.32);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box">
+<div role="dialog" aria-modal="true" aria-labelledby="rTitle" class="card" style="width:1000px;max-width:100%;height:82%;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:13px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+<h2 id="rTitle" style="margin:0;font-size:18px;font-weight:700">업무처리기록</h2>
+<button id="rClose" type="button" style="min-height:36px;padding:0 12px;border-radius:8px;border:2px solid var(--line);background:#fff;color:var(--ink);font-size:13px;font-weight:700;cursor:pointer">닫기</button>
+</div>
+<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">
+<input id="rSearch" type="text" aria-label="검색" placeholder="학과, 학번, 접수번호 검색" autocomplete="off" style="flex:1 1 160px;height:36px;padding:0 10px;box-sizing:border-box;border-radius:8px;border:2px solid var(--line);font-size:13px;color:var(--ink);background:#fff;min-width:0;font-family:inherit">
+<span id="rCount" style="font-weight:700;color:var(--mute)"></span>
+</div>
+<div style="flex:1 1 0;min-height:0;overflow:auto;border:2px solid var(--line);border-radius:10px">
+<table id="rTable" style="width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums"></table>
+</div>
+<div id="rMenu" class="hide" style="z-index:7;position:fixed;width:230px;max-height:340px;overflow-y:auto;box-sizing:border-box;padding:8px;border-radius:10px;border:2px solid var(--line);background:#fff;display:flex;flex-direction:column;gap:4px;font-size:13px"></div>
+<div style="font-size:12px;color:var(--mute)">예시 자료 기준입니다. 처리일은 "처리 완료"를 누른 날짜로 이 브라우저에 저장됩니다.</div>
+</div>
+</div>
+
+<div id="folderCard" class="card hide" style="position:fixed;top:80px;left:24px;width:40%;max-width:460px;min-width:300px;max-height:calc(100% - 190px);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;font-size:14px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+<h2 id="fTitleBar" style="margin:0;font-size:18px;font-weight:700;overflow-wrap:anywhere"></h2>
+<button id="fClose" type="button" style="min-height:38px;padding:0 12px;border-radius:8px;border:2px solid var(--line);background:#fff;color:var(--ink);font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0">닫기</button>
+</div>
+<div id="fList" style="display:flex;flex-direction:column;gap:8px"></div>
+<input id="fTitle" type="text" aria-label="제목" placeholder="제목" autocomplete="off" style="height:38px;padding:0 10px;box-sizing:border-box;border-radius:8px;border:2px solid var(--line);font-size:14px;color:var(--ink);background:#fff;min-width:0;font-family:inherit">
+<textarea id="fBody" aria-label="내용 또는 링크 주소" placeholder="내용 또는 링크 주소" rows="3" style="padding:8px 10px;line-height:1.5;resize:vertical;box-sizing:border-box;border-radius:8px;border:2px solid var(--line);font-size:14px;color:var(--ink);background:#fff;min-width:0;font-family:inherit"></textarea>
+<button id="fAdd" type="button" style="min-height:38px;border:none;border-radius:8px;background:var(--navy);color:#fff;font-size:14px;font-weight:700;cursor:pointer">넣어 두기</button>
+<div style="font-size:12px;line-height:1.5;color:var(--mute)">글과 링크만 넣을 수 있고, 이 브라우저에만 저장됩니다. 파일은 아직 넣을 수 없습니다.</div>
+</div>
+
+<div id="settings" class="hide" style="z-index:5;position:fixed;inset:0;background:rgba(74,58,44,.32);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box">
+<div role="dialog" aria-modal="true" aria-labelledby="setTitle" class="card" style="width:640px;max-width:100%;max-height:100%;overflow-y:auto;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+<h2 id="setTitle" style="margin:0;font-size:20px;font-weight:700">수납함 설정</h2>
+<button id="setClose" type="button" class="pill">닫기</button>
+</div>
+<h3 style="margin:0;font-size:15px;font-weight:700;color:var(--navy)">수납함 이름</h3>
+<div id="setNames" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div>
+<h3 style="margin:6px 0 0;font-size:15px;font-weight:700;color:var(--navy)">민원 종류별로 들어갈 수납함</h3>
+<div id="setKinds" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px"></div>
+<div style="font-size:13px;line-height:1.5;color:var(--mute)">여기서 바꾼 내용은 이 브라우저에만 저장됩니다. 태블릿 요청함의 안내 번호와는 아직 자동으로 이어져 있지 않습니다.</div>
+</div>
+</div>
+
+<div class="hide" style="position:fixed;left:0;bottom:0;width:100%;box-sizing:border-box;padding:12px 20px 24px;display:flex;justify-content:center;pointer-events:none">
+<div id="menu" style="display:flex;gap:6px;padding:6px;border-radius:22px;background:#fff;border:2px solid var(--line);pointer-events:auto"></div>
+</div>
+
+<div id="lock" style="z-index:10;position:fixed;inset:0;background:#FBF6EE;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:40px 20px;box-sizing:border-box">
+<div style="font-size:15px;font-weight:500;color:var(--navy)">학사종합지원센터</div>
+<h1 style="margin:0;font-size:36px;font-weight:700">업무 오피스</h1>
+<div id="dots" class="hide"></div>
+<input id="pinInp" type="password" aria-label="비밀번호" placeholder="비밀번호" autocomplete="off" spellcheck="false" maxlength="40" style="width:280px;max-width:100%;height:52px;box-sizing:border-box;padding:0 16px;margin-top:8px;border-radius:14px;border:2px solid #E3D7C4;background:#fff;font-size:18px;text-align:center;color:#4A3A2C">
+<div id="pinMsg" role="alert" style="min-height:24px;font-size:16px;font-weight:500;color:#B5654A"></div>
+<div id="keyBox" style="display:none;flex-direction:column;align-items:center;gap:12px;width:420px;max-width:100%">
+<label for="keyInp" style="font-size:15px;line-height:1.6;color:#6B5744;text-align:center">이 컴퓨터에서 처음 여는 화면입니다.<br>구글 시트의 「업무 오피스 → 연결 열쇠 보기」에 나오는 열쇠를 붙여 넣어 주세요.</label>
+<input id="keyInp" type="password" autocomplete="off" spellcheck="false" style="width:100%;height:48px;box-sizing:border-box;padding:0 14px;border-radius:12px;border:2px solid #E3D7C4;background:#fff;font-size:16px;color:#4A3A2C">
+<button id="keyOk" type="button" style="height:44px;padding:0 22px;border-radius:22px;border:none;background:#7A6046;color:#fff;font-size:15px;font-weight:700;cursor:pointer">연결하기</button>
+</div>
+<div id="pad" class="hide"></div>
+</div>
+
+<script src="config.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { CSS3DRenderer, CSS3DObject } from 'three/addons/renderers/CSS3DRenderer.js';
+
+const $ = (id) => document.getElementById(id);
+/* 깃허브에 올리는 버전: 접수 자료는 구글 시트에서 읽어 온다.
+   config.js 에 주소가 없으면 '연결 전 예시 모드'로 열리고, 그때만 아래 예시 PIN을 쓴다.
+   연결된 뒤에는 PIN을 이 파일에 적지 않고, 구글 시트 쪽 스크립트가 맞는지 확인한다. */
+const API = (window.OFFICE_CONFIG && window.OFFICE_CONFIG.API_URL || '').trim();
+const DEMO_PIN = '0000';
+let KEY = '';   // 잠금을 풀 때 친 PIN (이 화면이 열려 있는 동안만 기억)
+const KEY_SLOT = 'bomin-office-key';
+let DEVICE = '';   // 연결 열쇠 (이 브라우저에만 저장)
+try { DEVICE = localStorage.getItem(KEY_SLOT) || ''; } catch (e) {}
+async function api(body) { const r = await fetch(API, { method: 'POST', body: JSON.stringify(body) }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }
+const KIND = { lang: '외국어 인증', course: '이수구분신청', cpr: '심폐소생술', practicum: '교육실습', exam: '무시험검정원서 제출', budget: '예산 신청', settle: '정산 신청', overload: '강의 시수 초과 신청', grad: '졸업', task: '업무 요청', custom: '기타', reissue: '교원자격증 재교부 신청' };
+const TRAY0 = { lang: 7, course: 6, cpr: 5, practicum: 4, exam: 4, budget: 3, settle: 3, overload: 2, grad: 2, task: 1, custom: 1, reissue: 1 };
+const NAME0 = { 1: '기타', 2: '강의 시수 초과, 졸업', 3: '예산 신청, 정산 신청', 4: '교육실습, 무시험검정원서', 5: '심폐소생술', 6: '이수구분신청', 7: '외국어 인증', 8: '예비' };
+const REQS = [
+{ id: 1, kind: 'lang', who: '학생', dept: '영어교육과', sid: '202112301', time: '09:12', memo: '', email: 'sample01@hufs.ac.kr' },
+{ id: 2, kind: 'lang', who: '학생', dept: 'KFL학부', sid: '202330114', time: '09:40', memo: '어학성적표 첨부', email: 'sample02@hufs.ac.kr' },
+{ id: 3, kind: 'course', who: '학생', dept: '독일어교육과', sid: '202211045', time: '10:02', memo: '', email: 'sample03@hufs.ac.kr' },
+{ id: 4, kind: 'cpr', who: '학생', dept: '한국어교육과', sid: '202011230', time: '10:15', memo: '', email: 'sample04@hufs.ac.kr' },
+{ id: 5, kind: 'practicum', who: '학생', dept: '교직이수과정생', sid: '202010456', time: '10:31', memo: '실습학교 변경 문의', email: 'sample05@hufs.ac.kr' },
+{ id: 6, kind: 'exam', who: '학생', dept: '프랑스어교육과', sid: '201912877', time: '11:05', memo: '', email: 'sample06@hufs.ac.kr' },
+{ id: 7, kind: 'budget', who: '학생회', dept: '중국어교육과', sid: '202113002', time: '11:20', memo: '체육대회 물품', email: 'sample07@hufs.ac.kr' },
+{ id: 8, kind: 'settle', who: '학과 조교', dept: '영어교육과', sid: '201800001', time: '13:02', memo: '11월 학과 운영비', email: 'sample08@hufs.ac.kr' },
+{ id: 9, kind: 'overload', who: '학과 조교', dept: '독일어교육과', sid: '201800002', time: '13:30', memo: '', email: 'sample09@hufs.ac.kr' },
+{ id: 10, kind: 'grad', who: '학과 조교', dept: 'KFL학부', sid: '201800003', time: '14:05', memo: '졸업사정 명단 확인', email: 'sample10@hufs.ac.kr' },
+{ id: 11, kind: 'task', who: '학생회', dept: '한국어교육과', sid: '202214008', time: '14:22', memo: '학생회실 열쇠', email: 'sample11@hufs.ac.kr' },
+{ id: 12, kind: 'reissue', who: '기타', dept: '영어교육과', sid: '201512044', time: '14:48', memo: '', email: 'sample12@example.com' },
+{ id: 13, kind: 'custom', who: '학생', dept: '프랑스어교육과', sid: '202310077', time: '15:10', memo: '영문 재학증명서 발급 문의', email: 'sample13@hufs.ac.kr' },
+{ id: 14, kind: 'lang', who: '학생', dept: '중국어교육과', sid: '202212090', time: '15:33', memo: '', email: 'sample14@hufs.ac.kr' }
+];
+const TEAMS = [
+{ id: 'kfl', name: 'KFL', x: -1.9, rooms: ['학생회', '졸업', '예산', '초빙', '기타'] },
+{ id: 'edu', name: '사범대', x: 0, rooms: ['교원자격증 취득 심사|심사 사이트로 이동', '교육실습', '비교과프로그램', '학생회', '졸업', '예산', '초빙', '기타'] },
+{ id: 'civil', name: '민원', x: 1.9, rooms: ['교원자격증 재교부', '외국어인증', '심폐소생술', '이수구분신청'] }
+];
+const TYPES = { w: { name: '업무', bg: '#CFE3FF' }, p: { name: '개인', bg: '#FFF2A0' }, v: { name: '휴가', bg: '#FFCFDB' } };
+const iso = (y, m, d) => y + '-' + two(m + 1) + '-' + two(d);
+const NOW = new Date();
+const two = (n) => String(n).padStart(2, '0');
+const keyOf = (y, m, d) => y + '-' + (m + 1) + '-' + d;
+
+/* ---------- 저장되는 상태 ---------- */
+const store = { entries: {}, done: { 1: true, 3: true }, names: {}, tray: {} };
+try { const raw = localStorage.getItem('bomin-office-3d-v1'); if (raw) Object.assign(store, JSON.parse(raw)); } catch (e) {}
+store.names = store.names || {}; store.tray = store.tray || {}; store.ranges = store.ranges || []; store.notes = store.notes || []; store.folders = store.folders || {}; store.lamps = store.lamps || {};
+Object.keys(store.entries || {}).forEach((k) => { const a = k.split('-').map(Number), d0 = iso(a[0], a[1] - 1, a[2]); (store.entries[k] || []).forEach((it) => store.ranges.push({ type: it.type, text: it.text, star: !!it.star, s: d0, e: d0 })); }); store.entries = {};
+const save = () => { try { localStorage.setItem('bomin-office-3d-v1', JSON.stringify(store)); } catch (e) {} };
+const ui = { bubble: null, inbox: false, team: null, drawer: null, folder: null, edit: null, editing: null, dType: 'w', dStar: false, note: null, jMin: false, yaw: 0 };
+const CIRC = ' ①②③④⑤⑥⑦⑧';
+const FOLDER0 = ['업무처리기록', '메모장'];
+const folderOf = (k) => store.folders[k] || (store.folders[k] = { name: FOLDER0[k] || '폴더 ' + (k + 1), items: [] });
+[0, 1].forEach((k) => { if (store.folders[k] && store.folders[k].name === '폴더 ' + (k + 1)) store.folders[k].name = FOLDER0[k]; });
+const todayIso = iso(NOW.getFullYear(), NOW.getMonth(), NOW.getDate());
+const doneDate = (id) => (store.done[id] === true ? todayIso : store.done[id]);
+const trayOf = (kind) => store.tray[kind] || TRAY0[kind];
+const nameOf = (n) => (store.names[n] != null && store.names[n] !== '') ? store.names[n] : NAME0[n];
+const pendingOf = (n) => REQS.filter((q) => trayOf(q.kind) === n && !store.done[q.id]).length;
+const pendingAll = () => REQS.filter((q) => !store.done[q.id]).length;
+function el(tag, attrs, text) { const n = document.createElement(tag); for (const k in attrs) { if (k === 'style') n.style.cssText = attrs[k]; else n.setAttribute(k, attrs[k]); } if (text != null) n.textContent = text; return n; }
+
+/* ---------- 바닥·하늘 무늬 ---------- */
+function canvasTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; }
+const floorTex = () => { const t = canvasTex(512, 512, (g, w, h) => {
+/* 흰 헤링본 마루: 폭 W, 길이 4W 판을 계단식으로 깐다 (가로세로 8W마다 반복) */
+const W = 64, L = 256, tones = ['#F6F3EE', '#F0ECE5', '#FAF8F4', '#ECE7DF', '#F3F0EA']; let sd = 11; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+g.fillStyle = '#F3F0EA'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(160,150,136,0.4)'; g.lineWidth = 2;
+for (let m = -4; m <= 4; m++) for (let n = -14; n <= 14; n++) { const x = n * W - m * L, y = n * W + m * L;
+g.fillStyle = tones[Math.floor(rnd() * tones.length)]; g.fillRect(x, y, L, W); g.strokeRect(x, y, L, W);
+g.fillStyle = tones[Math.floor(rnd() * tones.length)]; g.fillRect(x + L, y + W - L, W, L); g.strokeRect(x + L, y + W - L, W, L); }
+}); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.center.set(0.5, 0.5); t.rotation = Math.PI / 4; return t; };
+const wallMat = () => new THREE.MeshStandardMaterial({ color: 0xf3e9d8, roughness: 0.95 });
+/* 창밖: 뿌연 겨울 숲 */
+const skyTex = () => canvasTex(4096, 1024, (g, w, h) => {
+const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#CBD5DD'); gr.addColorStop(0.65, '#DFE6EB'); gr.addColorStop(1, '#F6EEE1'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+let sd = 20261206; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; }, rr = (a, b) => a + rnd() * (b - a);
+g.lineCap = 'round'; g.lineJoin = 'round';
+/* 잎 진 나무: 가지 수·각도·길이가 매번 다르고, 굵은 가지 위에는 눈이 얹힌다 */
+const twig = (x, y, len, ang, wd, dep, col) => {
+const bend = rr(-0.18, 0.18), mx = x + Math.cos(ang + bend) * len * 0.5, my = y + Math.sin(ang + bend) * len * 0.5, x2 = x + Math.cos(ang) * len, y2 = y + Math.sin(ang) * len;
+g.strokeStyle = col; g.lineWidth = wd; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx, my, x2, y2); g.stroke();
+if (dep <= 0 || wd < 0.8) return;
+const kids = rnd() < 0.3 ? 3 : 2;
+for (let k = 0; k < kids; k++) { if (dep < 4 && rnd() < 0.12) continue; const spread = rr(0.25, 0.75) * (k === 0 ? -1 : k === 1 ? 1 : rr(-0.4, 0.4)); twig(x2, y2, len * rr(0.55, 0.82), ang + spread, wd * rr(0.52, 0.72), dep - 1, col); }
+if (rnd() < 0.35) twig(mx, my, len * rr(0.35, 0.6), ang + (rnd() < 0.5 ? -1 : 1) * rr(0.5, 1.0), wd * 0.45, dep - 2, col);
+};
+/* 침엽수: 줄기에서 아래로 처진 가지를 층층이 긋고, 가지마다 잔가지와 눈을 얹는다 */
+const pine = (x, base, ht, col) => {
+const n = 10 + Math.floor(rnd() * 6), lean = rr(-0.03, 0.03) * ht, top = base - ht;
+g.strokeStyle = col; g.lineWidth = Math.max(2, ht * 0.022); g.beginPath(); g.moveTo(x, base); g.lineTo(x + lean, top); g.stroke();
+for (let i = 0; i < n; i++) { const t = i / n, cx = x + lean * (0.1 + t * 0.9), y0 = base - ht * 0.1 - t * ht * 0.86;
+[-1, 1].forEach((sd) => { if (rnd() < 0.07) return; const len = (ht * rr(0.19, 0.28) * Math.pow(1 - t, 0.85) + ht * 0.02) * rr(0.8, 1.1), ex = cx + sd * len, ey = y0 + len * rr(0.22, 0.48), mx = cx + sd * len * 0.5, my = y0 + len * rr(0.02, 0.12), lw = Math.max(1.5, ht * 0.03 * (1 - t) + 1.5);
+g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); g.moveTo(cx, y0); g.quadraticCurveTo(mx, my, ex, ey); g.stroke();
+g.lineWidth = Math.max(1, lw * 0.55); const nd = 4 + Math.floor(rnd() * 4); for (let k = 1; k <= nd; k++) { const u = k / (nd + 0.5), px = (1 - u) * (1 - u) * cx + 2 * (1 - u) * u * mx + u * u * ex, py = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * my + u * u * ey, nl = len * rr(0.1, 0.22); g.beginPath(); g.moveTo(px, py); g.lineTo(px + sd * nl * rr(0.2, 0.6), py + nl); g.stroke(); }
+g.strokeStyle = 'rgba(255,255,255,0.85)'; g.lineWidth = Math.max(1.2, lw * 0.5); g.beginPath(); g.moveTo(cx + sd * len * 0.12, y0 - lw * 0.35); g.quadraticCurveTo(mx, my - lw * 0.45, cx + sd * len * rr(0.6, 0.85), y0 + (ey - y0) * 0.7 - lw * 0.4); g.stroke(); }); }
+};
+const ground = (yBase, amp, col) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, h); let ph = rr(0, 6); for (let x = 0; x <= w; x += 48) g.lineTo(x, yBase - Math.sin(x / 310 + ph) * amp - Math.sin(x / 97 + ph * 2) * amp * 0.35); g.lineTo(w, h); g.closePath(); g.fill(); };
+/* 먼 숲 → 중간 → 가까운 나무 순으로 겹쳐 그린다 */
+[{ base: h - 150, col: 'rgba(170,182,192,0.55)', hgt: [150, 260], gap: [40, 130], wd: [5, 9], dep: 4, pine: 0 }, { base: h - 105, col: 'rgba(140,152,162,0.75)', hgt: [230, 400], gap: [110, 330], wd: [9, 15], dep: 5, pine: 0 }, { base: h - 60, col: 'rgba(112,122,132,0.9)', hgt: [330, 560], gap: [260, 720], wd: [15, 26], dep: 6, pine: 0 }].forEach((ly, li) => {
+ground(ly.base + 26, 14 + li * 6, li === 2 ? '#FAFBFC' : li === 1 ? '#EEF2F4' : '#E6EBEF');
+let x = rr(-40, 120);
+while (x < w + 60) { const ht = rr(ly.hgt[0], ly.hgt[1]), y = ly.base + rr(-8, 22);
+if (rnd() < ly.pine) pine(x, y + 10, ht * rr(0.9, 1.25), ly.col); else twig(x, y + 12, ht * rr(0.3, 0.42), -Math.PI / 2 + rr(-0.16, 0.16), rr(ly.wd[0], ly.wd[1]), ly.dep, ly.col);
+x += rr(ly.gap[0], ly.gap[1]); if (rnd() < 0.18) x += rr(ly.gap[1] * 0.5, ly.gap[1] * 1.3); }
+g.fillStyle = 'rgba(232,238,242,0.3)'; g.fillRect(0, 0, w, h);
+});
+ground(h - 34, 10, '#FFFFFF');
+});
+
+/* ---------- 방 ---------- */
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xfbf8f3); scene.fog = new THREE.Fog(0xfbf8f3, 14, 46);
+const clickable = [];
+const M = {
+ceil: new THREE.MeshStandardMaterial({ color: 0xfffaf3, roughness: 0.95 }),
+floor: new THREE.MeshStandardMaterial({ map: floorTex(), roughness: 0.75 }),
+white: new THREE.MeshStandardMaterial({ color: 0xfffaf3, roughness: 0.9 }),
+cream: new THREE.MeshStandardMaterial({ color: 0xfbf3e6, roughness: 0.85 }),
+wood: new THREE.MeshStandardMaterial({ color: 0xe0c9a6, roughness: 0.75 }),
+woodD: new THREE.MeshStandardMaterial({ color: 0xbc9e78, roughness: 0.8 }),
+leather: new THREE.MeshStandardMaterial({ color: 0xfff6ec, roughness: 0.7 }),
+brass: new THREE.MeshStandardMaterial({ color: 0xc2ad92, roughness: 0.6, metalness: 0.2 }),
+soft: new THREE.MeshStandardMaterial({ color: 0xf4efe6, roughness: 0.9 }),
+navy: new THREE.MeshStandardMaterial({ color: 0x0b2a52, roughness: 0.6 }),
+gold: new THREE.MeshStandardMaterial({ color: 0xc2ad92, roughness: 0.7, metalness: 0.2 }),
+alu: new THREE.MeshStandardMaterial({ color: 0xd3cdc3, roughness: 0.6, metalness: 0.2 }),
+dark: new THREE.MeshStandardMaterial({ color: 0xddd6ca, roughness: 0.8 }),
+oak: new THREE.MeshStandardMaterial({ color: 0xe0c9a6, roughness: 0.8 }),
+gap: new THREE.MeshStandardMaterial({ color: 0xc9bfb0, roughness: 1 }),
+paper: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }),
+slot: new THREE.MeshStandardMaterial({ color: 0xa2978a, roughness: 0.9 }),
+sheet: new THREE.MeshStandardMaterial({ color: 0xfff3d6, roughness: 0.9 }),
+board: new THREE.MeshBasicMaterial({ color: 0xfffdf8, toneMapped: false })
+};
+function box(w, h, d, mat, x, y, z, o) {
+const m = new THREE.Mesh(o && o.r ? new RoundedBoxGeometry(w, h, d, 4, o.r) : new THREE.BoxGeometry(w, h, d), mat);
+m.position.set(x, y, z); m.castShadow = !(o && o.noCast); m.receiveShadow = true; (o && o.parent || scene).add(m); return m;
+}
+function plane(w, h, mat, x, y, z, rx, ry, parent) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, 0); m.receiveShadow = true; (parent || scene).add(m); return m; }
+/* 글자는 3D 그림이 아니라 화면 글자 그대로 방 안에 세운다 (1px = 4mm) */
+const S = 0.004;
+function label(wm, hm, x, y, z, ry, parent) {
+const d = el('div', { style: 'width:' + Math.round(wm / S) + 'px;height:' + Math.round(hm / S) + 'px;box-sizing:border-box;overflow:hidden;pointer-events:none;user-select:none;font-family:\'Noto Sans KR\',system-ui,sans-serif' });
+const o = new CSS3DObject(d); d.style.pointerEvents = 'none'; o.scale.setScalar(S); o.position.set(x, y, z); o.rotation.y = ry || 0; (parent || scene).add(o); return d;
+}
+
+const RW = 7, RH = 3.5, ZF = -5.5, ZB = 7, RD = ZB - ZF, ZC = (ZF + ZB) / 2;
+M.floor.map.repeat.set(RW / 1.1, RD / 1.1);
+plane(RW, RD, M.floor, 0, 0, ZC, -Math.PI / 2, 0);
+plane(RW, RD, M.ceil, 0, RH, ZC, Math.PI / 2, 0);
+[plane(RW, RH, wallMat(RW), 0, RH / 2, ZF, 0, 0), plane(RW, RH, wallMat(RW), 0, RH / 2, ZB, 0, Math.PI), plane(RD, RH, wallMat(RD), -RW / 2, RH / 2, ZC, 0, Math.PI / 2), plane(RD, RH, wallMat(RD), RW / 2, RH / 2, ZC, 0, -Math.PI / 2)].forEach((m) => { m.receiveShadow = false; });
+box(RW, 0.12, 0.03, M.white, 0, 0.06, ZF + 0.01, { noCast: true }); box(0.03, 0.12, RD, M.white, -RW / 2 + 0.01, 0.06, ZC, { noCast: true }); box(0.03, 0.12, RD, M.white, RW / 2 - 0.01, 0.06, ZC, { noCast: true });
+
+const chairs = {};
+function chair(x, z) {
+const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+box(0.58, 0.15, 0.56, M.leather, 0, 0.5, 0, { r: 0.065, parent: g });
+box(0.56, 0.72, 0.15, M.leather, 0, 0.95, -0.27, { r: 0.07, parent: g });
+box(0.36, 0.16, 0.06, M.leather, 0, 1.2, -0.21, { r: 0.028, parent: g });
+[-1, 1].forEach((sd) => { box(0.09, 0.07, 0.42, M.leather, sd * 0.32, 0.72, -0.02, { r: 0.03, parent: g }); box(0.05, 0.2, 0.05, M.woodD, sd * 0.32, 0.6, 0.02, { parent: g }); });
+const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 16), M.woodD); stem.position.y = 0.26; stem.castShadow = true; g.add(stem);
+for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5; const sp = box(0.32, 0.04, 0.06, M.woodD, Math.cos(a) * 0.16, 0.08, Math.sin(a) * 0.16, { parent: g, r: 0.015 }); sp.rotation.y = -a; const c = new THREE.Mesh(new THREE.SphereGeometry(0.04, 12, 12), M.woodD); c.position.set(Math.cos(a) * 0.31, 0.04, Math.sin(a) * 0.31); c.castShadow = true; g.add(c); }
+return g;
+}
+function desk(x, z, w, d, wood) {
+box(w, 0.075, d, wood ? M.wood : M.cream, x, 0.7125, z, { r: 0.03 });
+if (!wood) box(w - 0.02, 0.02, d - 0.02, M.woodD, x, 0.668, z, { noCast: true });
+[-1, 1].forEach((sd) => box(0.09, 0.67, d - 0.1, wood ? M.woodD : M.cream, x + sd * (w / 2 - 0.07), 0.335, z, { r: 0.03 }));
+}
+const SY = 2.58, SW = 1.05, SH = 0.34;
+TEAMS.forEach((t) => {
+desk(t.x, -2.2, 1.2, 0.7); box(1.0, 0.38, 0.03, M.cream, t.x, 0.47, -1.9);
+chairs[t.id] = chair(t.x, -2.72);
+box(SW + 0.07, SH + 0.07, 0.04, M.wood, t.x, SY, -2.2, { r: 0.02 });
+const sign = box(SW, SH, 0.05, M.board, t.x, SY, -2.2, { r: 0.012 });
+const sd = label(SW, SH, t.x, SY, -2.2 + 0.027, 0);
+sd.style.textAlign = 'center'; sd.style.lineHeight = Math.round(SH / S) + 'px'; sd.style.color = '#8F7354'; sd.style.fontSize = '44px'; sd.style.fontWeight = '700'; sd.style.whiteSpace = 'nowrap'; sd.textContent = t.name;
+[-0.36, 0.36].forEach((dx) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, RH - SY - SH / 2, 8), M.brass); w.position.set(t.x + dx, (RH + SY + SH / 2) / 2, -2.2); scene.add(w); });
+const hit = plane(1.3, 1.25, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }), t.x, 0.65, -1.84, 0, 0);
+[sign, hit].forEach((m) => { m.userData = { type: 'team', id: t.id }; clickable.push(m); });
+});
+
+/* 내 책상 */
+desk(0, 0.85, 2.0, 1.1, true); box(1.76, 0.36, 0.03, M.woodD, 0, 0.48, 0.34);
+box(1.7, 0.006, 0.82, new THREE.MeshStandardMaterial({ color: 0xdcdad6, roughness: 0.95 }), 0, 0.753, 0.76, { r: 0.002, noCast: true });
+
+/* 왼쪽 벽: 화이트보드 캘린더 */
+const CAL = { W: 725, H: 440, pad: 18, top: 76, rows: 6, bw: 2.9, bh: 1.76 };
+function calInfo(i) {
+const cy = NOW.getFullYear(), cm = NOW.getMonth(), nx = new Date(cy, cm + 1, 1);
+const curEven = (cm + 1) % 2 === 0;
+const cur = { y: cy, m: cm, isCur: true }, next = { y: nx.getFullYear(), m: nx.getMonth(), isCur: false };
+return (i === 0) === curEven ? cur : next;
+}
+const calEls = [];
+[3.1, 0.1].forEach((z, i) => {
+box(0.03, CAL.bh + 0.1, CAL.bw + 0.1, M.wood, -RW / 2 + 0.015, 1.45, z, { noCast: true });
+const b = plane(CAL.bw, CAL.bh, M.board, -RW / 2 + 0.032, 1.45, z, 0, Math.PI / 2);
+b.userData = { type: 'board', idx: i }; clickable.push(b);
+box(0.07, 0.025, 1.2, M.wood, -RW / 2 + 0.05, 0.52, z, { noCast: true });
+const d = label(CAL.bw, CAL.bh, -RW / 2 + 0.034, 1.45, z, Math.PI / 2); d.style.color = '#4A3A2C'; calEls.push(d);
+});
+function paintCal(i) {
+const d = calEls[i], { y, m, isCur } = calInfo(i); d.textContent = '';
+const hd = el('div', { style: 'position:absolute;left:' + CAL.pad + 'px;top:10px;display:flex;align-items:center;gap:10px' });
+hd.appendChild(el('span', { style: 'font-size:32px;font-weight:700;line-height:1.2' }, (m + 1) + '월'));
+hd.appendChild(el('span', { style: 'padding:3px 10px;border-radius:12px;font-size:13px;font-weight:700;background:' + (isCur ? '#BC9E78' : '#EFE6D8') + ';color:' + (isCur ? '#fff' : '#8A7B68') }, isCur ? '이번 달' : '다음 달'));
+d.appendChild(hd);
+const cw = (CAL.W - CAL.pad * 2) / 7, ch = (CAL.H - CAL.top - 14) / CAL.rows;
+'일월화수목금토'.split('').forEach((t, c) => d.appendChild(el('div', { style: 'position:absolute;top:54px;left:' + (CAL.pad + c * cw + 6) + 'px;font-size:13px;font-weight:700;color:#8A7B68' }, t)));
+const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+const nRows = Math.ceil((first + days) / 7), LINE = '#CFC5B2';
+for (let r = 0; r <= nRows; r++) d.appendChild(el('div', { style: 'position:absolute;left:' + CAL.pad + 'px;top:' + (CAL.top + r * ch) + 'px;width:' + (cw * 7) + 'px;height:1px;background:' + LINE }));
+for (let c = 0; c <= 7; c++) d.appendChild(el('div', { style: 'position:absolute;left:' + (CAL.pad + c * cw) + 'px;top:' + CAL.top + 'px;width:1px;height:' + (nRows * ch) + 'px;background:' + LINE }));
+for (let dd = 1; dd <= days; dd++) {
+const idx = first + dd - 1, c = idx % 7, r = Math.floor(idx / 7), today = isCur && dd === NOW.getDate();
+const cell = el('div', { style: 'position:absolute;box-sizing:border-box;left:' + (CAL.pad + c * cw) + 'px;top:' + (CAL.top + r * ch) + 'px;width:' + cw + 'px;height:' + ch + 'px;padding:3px 6px;overflow:hidden' });
+cell.appendChild(el('div', { style: 'display:inline-block;min-width:20px;height:20px;box-sizing:border-box;padding:0 4px;border-radius:10px;text-align:center;font-size:15px;font-weight:700;line-height:20px' + (today ? ';background:#BC9E78;color:#fff' : '') }, String(dd)));
+d.appendChild(cell);
+}
+const over = {};
+for (let r = 0; r < CAL.rows; r++) {
+const d0 = Math.max(1, r * 7 - first + 1), d1 = Math.min(days, r * 7 + 6 - first + 1); if (d0 > d1) continue;
+const rs = iso(y, m, d0), re = iso(y, m, d1), lanes = [-1, -1];
+store.ranges.filter((g) => g.s <= re && g.e >= rs).sort((a, b) => (b.star ? 1 : 0) - (a.star ? 1 : 0) || (a.s < b.s ? -1 : a.s > b.s ? 1 : 0)).forEach((g) => {
+const a = g.s < rs ? d0 : Number(g.s.slice(8)), b = g.e > re ? d1 : Number(g.e.slice(8)), c0 = (first + a - 1) % 7, c1 = (first + b - 1) % 7;
+const ln = lanes[0] < c0 ? 0 : lanes[1] < c0 ? 1 : -1;
+if (ln < 0) { for (let x = a; x <= b; x++) over[x] = (over[x] || 0) + 1; return; }
+lanes[ln] = c1;
+d.appendChild(el('div', { style: 'position:absolute;box-sizing:border-box;left:' + (CAL.pad + c0 * cw + 5) + 'px;top:' + (CAL.top + r * ch + 23 + ln * 16) + 'px;width:' + ((c1 - c0 + 1) * cw - 10) + 'px;height:14px;padding:0 4px;border-radius:3px;font-size:11px;font-weight:700;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#4A3A2C;background:' + TYPES[g.type].bg }, (g.star ? '☆ ' : '') + g.text));
+});
+}
+Object.keys(over).forEach((x) => { const idx = first + Number(x) - 1; d.appendChild(el('div', { style: 'position:absolute;left:' + (CAL.pad + (idx % 7 + 1) * cw - 26) + 'px;top:' + (CAL.top + Math.floor(idx / 7) * ch + 6) + 'px;font-size:11px;font-weight:700;color:#8A7B68' }, '+' + over[x])); });
+}
+
+/* 오른쪽 벽: 통창 */
+const WY = 1.8, WH = 2.7, WL = RD - 0.3;
+plane(WL, WH, new THREE.MeshBasicMaterial({ map: skyTex(), toneMapped: false }), RW / 2 - 0.004, WY, ZC, 0, -Math.PI / 2);
+[WH / 2 + 0.03, -WH / 2 - 0.03].forEach((dy) => box(0.06, 0.06, WL + 0.12, M.white, RW / 2 - 0.03, WY + dy, ZC, { noCast: true }));
+for (let k = 0; k <= 10; k++) box(0.05, WH + 0.12, 0.05, M.white, RW / 2 - 0.03, WY, ZC - WL / 2 + k * WL / 10, { noCast: true });
+[-0.45, 0.45].forEach((dy) => box(0.04, 0.04, WL + 0.1, M.white, RW / 2 - 0.03, WY + dy, ZC, { noCast: true }));
+/* 창밖에 내리는 눈: 먼 눈은 작고 느리게, 가까운 눈은 크고 흐릿하고 빠르게, 바람에 함께 쏠린다 */
+const flakeTex = (soft) => canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(soft ? 0.25 : 0.55, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+const snowLayers = [{ n: 1500, size: 0.024, op: 0.75, v: [0.09, 0.19], soft: false }, { n: 800, size: 0.05, op: 0.9, v: [0.2, 0.38], soft: false }, { n: 220, size: 0.11, op: 0.55, v: [0.38, 0.62], soft: true }].map((L, li) => {
+const pos = new Float32Array(L.n * 3), vel = new Float32Array(L.n), ph = new Float32Array(L.n);
+for (let i = 0; i < L.n; i++) { pos[i * 3] = RW / 2 - 0.007 - li * 0.0006; pos[i * 3 + 1] = WY - WH / 2 + Math.random() * WH; pos[i * 3 + 2] = ZC - WL / 2 + Math.random() * WL; vel[i] = L.v[0] + Math.random() * (L.v[1] - L.v[0]); ph[i] = Math.random() * 6.283; }
+const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: L.size, sizeAttenuation: true, transparent: true, opacity: L.op, fog: false, toneMapped: false, depthWrite: false, map: flakeTex(L.soft) })); pts.frustumCulled = false; scene.add(pts);
+return { n: L.n, pos, vel, ph, geo };
+});
+let snowT = 0;
+function stepSnow(dt) {
+snowT += dt; const gust = Math.sin(snowT * 0.31) * 0.13 + Math.sin(snowT * 0.83 + 1.7) * 0.06 + 0.05, y0 = WY - WH / 2, z0 = ZC - WL / 2;
+snowLayers.forEach((L) => { for (let i = 0; i < L.n; i++) { const v = L.vel[i]; let y = L.pos[i * 3 + 1] - v * (1 + Math.sin(snowT * 0.9 + L.ph[i]) * 0.15) * dt, z = L.pos[i * 3 + 2] + (gust * v * 2.2 + Math.sin(snowT * 1.4 + L.ph[i]) * 0.045) * dt;
+if (y < y0) { y = y0 + WH; z = z0 + Math.random() * WL; } if (z > z0 + WL) z -= WL; else if (z < z0) z += WL;
+L.pos[i * 3 + 1] = y; L.pos[i * 3 + 2] = z; } L.geo.attributes.position.needsUpdate = true; });
+}
+/* 창으로 들어온 햇빛이 바닥에 떨어진 자리 */
+for (let k = 0; k < 6; k++) { const lp = plane(0.95, 1.5, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }), 2.35, 0.006, -3.6 + k * 1.25, -Math.PI / 2, 0); lp.rotation.z = 0.35; lp.receiveShadow = false; }
+
+/* 2열 4행 서랍장 (원목 몸통 + 흰 서랍 + 손잡이) */
+const LDW = 0.95, DW = 0.72, DH = 0.55, COLS = 2, ROWS = 4, CAB_Z0 = -0.5, CAB_Y0 = 0.09, CAB_L = DW * COLS, CAB_CZ = CAB_Z0 + CAB_L / 2, CAB_T = CAB_Y0 + DH * ROWS;
+const CD = 0.26, FX = RW / 2 - CD;
+box(CD - 0.08, CAB_Y0, CAB_L - 0.06, M.gap, FX + 0.04 + (CD - 0.08) / 2, CAB_Y0 / 2, CAB_CZ, { noCast: true });
+[CAB_Z0 - 0.008, CAB_Z0 + CAB_L + 0.008].forEach((z) => box(CD + 0.024, CAB_T + 0.016, 0.016, M.cream, FX + CD / 2 - 0.012, (CAB_T + 0.016) / 2, z));
+box(CD + 0.024, 0.016, CAB_L + 0.032, M.cream, FX + CD / 2 - 0.012, CAB_T + 0.008, CAB_CZ);
+box(CD - 0.05, CAB_Y0, CAB_L - 0.04, M.gap, FX + CD / 2 + 0.025, CAB_Y0 / 2, CAB_CZ, { noCast: true });
+box(0.02, CAB_T - CAB_Y0, CAB_L, M.gap, FX + 0.05, (CAB_T + CAB_Y0) / 2, CAB_CZ, { noCast: true });
+const drawers = {};
+for (let n = 1; n <= 8; n++) {
+const col = (n - 1) % COLS, row = ROWS - 1 - Math.floor((n - 1) / COLS);
+const g = new THREE.Group(); g.position.set(FX, CAB_Y0 + row * DH, CAB_Z0 + DW * (col + 0.5)); scene.add(g);
+const mat = new THREE.MeshStandardMaterial({ color: 0xfaf6ee, roughness: 0.85 });
+const front = box(0.022, DH - 0.01, DW - 0.01, mat, -0.011, DH / 2, 0, { parent: g, r: 0.009 });
+box(0.004, 0.016, DW * 0.5, M.slot, -0.0235, DH - 0.085, 0, { parent: g, noCast: true });
+const sheets = [];
+for (let k = 0; k < 3; k++) { const sh = box(0.12, 0.003, DW * 0.5 - k * 0.05, M.sheet, -0.07, DH - 0.1 - k * 0.006, (k - 1) * 0.03, { parent: g }); sh.rotation.z = 0.28 + k * 0.1; sheets.push(sh); }
+box(CD - 0.06, 0.015, DW - 0.07, M.dark, (CD - 0.06) / 2, 0.05, 0, { parent: g, noCast: true });
+[-1, 1].forEach((sd) => box(CD - 0.06, DH - 0.16, 0.015, M.dark, (CD - 0.06) / 2, (DH - 0.16) / 2 + 0.05, sd * (DW / 2 - 0.03), { parent: g, noCast: true }));
+for (let k = 0; k < 4; k++) { const pp = box(0.3, 0.01, DW - 0.2, M.paper, 0.06 + k * 0.014, 0.24, (k % 2 ? 0.015 : -0.015), { parent: g, noCast: true }); pp.rotation.z = Math.PI / 2 - 0.1; }
+const lab = label(0.54, 0.12, -0.0295, DH - 0.26, 0, -Math.PI / 2, g); tagStyle(lab);
+front.userData = { type: 'drawer', n }; clickable.push(front);
+drawers[n] = { g, mat, lab, sheets };
+tagEdit(drawers[n], lab, () => nameOf(n), (v) => { store.names[n] = v; pushConfig(); });
+}
+/* 서랍장 오른쪽: 벽 끝까지 이어지는 낮은 1단 장 */
+const LOW_H = DH * 1.5, LOW_Z0 = CAB_Z0 + CAB_L + 0.03, LOW_L = ZB - LOW_Z0, LOW_CZ = LOW_Z0 + LOW_L / 2, LOW_T = CAB_Y0 + LOW_H;
+box(CD - 0.08, CAB_Y0, LOW_L - 0.06, M.gap, FX + 0.04 + (CD - 0.08) / 2, CAB_Y0 / 2, LOW_CZ, { noCast: true });
+box(CD, LOW_H, LOW_L, M.cream, FX + CD / 2, CAB_Y0 + LOW_H / 2, LOW_CZ);
+for (let z = LOW_Z0 + 0.12; z < ZB; z += 1.4) box(0.04, CAB_Y0, 0.04, M.wood, FX + 0.05, CAB_Y0 / 2, z);
+box(CD + 0.03, 0.025, LOW_L + 0.02, M.wood, FX + CD / 2 - 0.015, LOW_T + 0.0125, LOW_CZ, { r: 0.008 });
+const folders = [];
+function tagStyle(d) { d.style.background = '#FFFFFF'; d.style.border = '1px solid #DDD4C3'; d.style.borderRadius = '15px'; d.style.textAlign = 'center'; d.style.lineHeight = '28px'; d.style.fontSize = '14px'; d.style.fontWeight = '500'; d.style.color = '#4A3A2C'; d.style.whiteSpace = 'nowrap'; d.style.textOverflow = 'ellipsis'; d.style.padding = '0 6px'; }
+for (let k = 0; k < Math.floor(LOW_L / LDW); k++) {
+const dz = LOW_Z0 + LDW * (k + 0.5), mat = new THREE.MeshStandardMaterial({ color: 0xfaf6ee, roughness: 0.85 });
+const door = box(0.022, LOW_H - 0.04, LDW - 0.01, mat, FX - 0.011, CAB_Y0 + LOW_H / 2 - 0.013, dz, { r: 0.009 });
+box(0.02, 0.022, LDW - 0.01, M.gap, FX - 0.006, LOW_T - 0.014, dz, { noCast: true });
+const lab = label(0.72, 0.12, FX - 0.0295, LOW_T - 0.21, dz, -Math.PI / 2); tagStyle(lab);
+door.userData = { type: 'folder', k }; clickable.push(door); folders.push({ mat, lab });
+tagEdit(folders[k], lab, () => folderOf(k).name, (v) => { folderOf(k).name = v || FOLDER0[k] || '폴더 ' + (k + 1); });
+}
+function paintDrawer(n) { const d = drawers[n], c = pendingOf(n); d.sheets.forEach((m, k) => { m.visible = k < c; }); d.mat.color.set(ui.drawer === n ? 0xe0c9a6 : 0xfaf6ee); if (!d.editing) d.lab.textContent = CIRC[n] + ' ' + nameOf(n); }
+function paintFolderDoor(k) { const f = folders[k]; f.mat.color.set(ui.folder === k ? 0xe0c9a6 : 0xfaf6ee); if (!f.editing) f.lab.textContent = folderOf(k).name; }
+/* 네임택을 누르면 그 자리에서 이름을 고친다 */
+function tagEdit(owner, lab, get, set) {
+lab.style.pointerEvents = 'auto'; lab.style.cursor = 'text'; lab.setAttribute('title', '눌러서 이름 바꾸기');
+lab.addEventListener('click', () => {
+if (owner.editing) return; owner.editing = true;
+const inp = el('input', { type: 'text', maxlength: '20', 'aria-label': '네임택 이름', style: 'width:100%;height:100%;box-sizing:border-box;border:none;outline:2px solid #7A6046;background:#fff;text-align:center;font:inherit;color:inherit;padding:0' });
+inp.value = get(); lab.textContent = ''; lab.appendChild(inp); inp.focus(); inp.select();
+inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });
+inp.addEventListener('blur', () => { set(inp.value.trim()); owner.editing = false; save(); refresh(); });
+});
+}
+
+const lamps = {}, seated = {};
+/* 내 전등은 눌러서 켜고 끄고, 팀 전등은 그 자리에 캐릭터가 있을 때만 켜진다 */
+function applyLamp(id) { const on = id === 'me' ? store.lamps[id] !== false : !!seated[id], l = lamps[id]; l.glow.intensity = on ? 0.42 : 0; l.sm.emissiveIntensity = on ? 0.21 : 0; l.sm.color.set(on ? 0xfffaf0 : 0xe9e2d6); }
+/* 소품: 러그, 화분, 스탠드, 책장, 액자 */
+(function props() {
+const mk = (c, r) => new THREE.MeshStandardMaterial({ color: c, roughness: r == null ? 0.85 : r });
+const rug = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.35, 0.03, 48), mk(0xfdfbf6, 1)); rug.position.set(0, 0.015, -0.75); rug.receiveShadow = true; scene.add(rug);
+const rug2 = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.034, 48), mk(0xf7f2e9, 1)); rug2.position.set(0, 0.017, -0.75); rug2.receiveShadow = true; scene.add(rug2);
+const leafA = mk(0xa9b8a0), leafB = mk(0xbcc8b2), potM = mk(0xfbf8f2, 0.6), soil = mk(0x4a3528, 1);
+function plant(x, z, sc) {
+const g = new THREE.Group(); g.position.set(x, 0, z); g.scale.setScalar(sc); scene.add(g);
+const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.15, 0.3, 20), potM); pot.position.y = 0.15; pot.castShadow = true; g.add(pot);
+const so = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.02, 20), soil); so.position.y = 0.3; g.add(so);
+const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.75, 8), M.woodD); tr.position.y = 0.66; tr.castShadow = true; g.add(tr);
+[[0, 1.2, 0, 0.3], [0.2, 1.05, 0.08, 0.22], [-0.2, 1.0, -0.05, 0.23], [0.05, 0.92, -0.2, 0.2], [-0.08, 1.4, 0.1, 0.22], [0.14, 1.36, -0.1, 0.19], [-0.05, 0.85, 0.2, 0.18]].forEach((v, i) => { const lf = new THREE.Mesh(new THREE.IcosahedronGeometry(v[3], 1), i % 2 ? leafA : leafB); lf.position.set(v[0], v[1], v[2]); lf.scale.y = 0.8; lf.castShadow = true; g.add(lf); });
+}
+plant(-3.0, -4.9, 1.1); plant(2.75, -4.9, 0.9); plant(-3.0, -1.95, 0.85);
+/* 책상 스탠드 (누르면 켜지고 꺼짐) */
+function lamp(id, x, y, z, sc) {
+const lg = new THREE.Group(); lg.position.set(x, y, z); lg.scale.setScalar(sc); scene.add(lg);
+const lb = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.035, 24), M.wood); lb.position.y = 0.018; lb.castShadow = true; lg.add(lb);
+const ls = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.03, 0.2, 12), M.wood); ls.position.y = 0.13; lg.add(ls);
+const sm = new THREE.MeshStandardMaterial({ color: 0xfffaf0, roughness: 0.9, emissive: 0xffe6bf, emissiveIntensity: 0.21, side: THREE.DoubleSide });
+const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.15, 0.17, 28, 1, true), sm); shade.position.y = 0.31; lg.add(shade);
+const glow = new THREE.PointLight(0xffe6c4, 0.42, 1.75, 2); glow.position.set(x, y + 0.3 * sc, z); scene.add(glow);
+[lb, ls, shade].forEach((m) => { m.userData = { type: 'lamp', id }; clickable.push(m); });
+lamps[id] = { sm, glow }; applyLamp(id);
+}
+lamp('me', -0.8, 0.75, 0.52, 1);
+TEAMS.forEach((t) => lamp(t.id, t.x - 0.4, 0.75, -2.12, 0.9));
+/* 정면 벽 급훈 액자 */
+box(3.48, 1.1, 0.05, M.woodD, 0, 2.45, ZF + 0.03, { r: 0.02, noCast: true }); box(3.38, 1.0, 0.012, M.board, 0, 2.45, ZF + 0.058, { noCast: true });
+/* 사훈 글씨는 캐릭터 뒤로 가려져야 해서, 화면 글자가 아니라 벽에 붙는 그림으로 그린다 */
+const mottoC = document.createElement('canvas'); mottoC.width = 1082; mottoC.height = 320;
+const mottoT = new THREE.CanvasTexture(mottoC); mottoT.colorSpace = THREE.SRGBColorSpace; mottoT.anisotropy = 16;
+const drawMotto = () => { const g = mottoC.getContext('2d'), W = 1082, H = 320; g.fillStyle = '#FFFDF8'; g.fillRect(0, 0, W, H); g.fillStyle = '#8F7354'; g.textBaseline = 'middle'; g.textAlign = 'left';
+const SMALLER = { '늘': 0.84, '칼': 0.84 };
+const row = (text, size, gap, y, brush) => { const fnt = (c) => { const z = Math.round(size * (brush && SMALLER[c] || 1)); return brush ? "400 " + z + "px 'Nanum Brush Script', 'Noto Sans KR', cursive" : "700 " + z + "px 'Noto Sans KR', system-ui, sans-serif"; };
+const ch = text.split(''), ws = ch.map((c) => { g.font = fnt(c); return c === ' ' ? size * 0.4 : g.measureText(c).width; }), total = ws.reduce((p, c) => p + c, 0) + gap * (ch.length - 1); let x = (W - total) / 2; ch.forEach((c, k) => { if (c !== ' ') { g.font = fnt(c); g.fillText(c, x, y); } x += ws[k] + gap; }); };
+row('사훈', 52, 18, 78); g.fillStyle = '#5E4836'; row('오늘도 칼퇴', 170, 46, 200, true); mottoT.needsUpdate = true; };
+drawMotto(); if (document.fonts && document.fonts.load) Promise.all([document.fonts.load("700 40px 'Noto Sans KR'"), document.fonts.load("400 40px 'Nanum Brush Script'", '오늘도 칼퇴')]).then(drawMotto).catch(() => {});
+plane(3.38, 1.0, new THREE.MeshBasicMaterial({ map: mottoT, toneMapped: false }), 0, 2.45, ZF + 0.066, 0, 0).receiveShadow = false;
+})();
+/* ---------- 팀 책상의 캐릭터 ---------- */
+const CIVIL_KIND = { lang: 1, cpr: 1, course: 1, reissue: 1 };
+const teamOf = (q) => (CIVIL_KIND[q.kind] ? 'civil' : q.dept === 'KFL학부' ? 'kfl' : 'edu');
+const teamTodo = (id) => REQS.filter((q) => !store.done[q.id] && teamOf(q) === id);
+const people = {};
+/* 보내 주신 캐릭터 그림을 책상 뒤에 세운다 (항상 내 쪽을 바라봄) */
+function seat(t, url, pw, ph, H, Y0) {
+const charTex = new THREE.TextureLoader().load(url); charTex.colorSpace = THREE.SRGBColorSpace; charTex.anisotropy = 16;
+const W = H * pw / ph;
+const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map: charTex, transparent: true, alphaTest: 0.4, toneMapped: false, fog: false, side: THREE.DoubleSide }));
+m.position.set(t.x, Y0 + H / 2, -2.5); m.scale.x = t.x ? 1.08 : 1; m.userData = { type: 'char', id: t.id }; clickable.push(m); scene.add(m);
+people[t.id] = { m, half: W / 2 }; seated[t.id] = true; applyLamp(t.id);
+}
+seat(TEAMS[1], 'char_edu.png', 715, 1039, 1.622, 0.308);
+seat(TEAMS[0], 'char_kfl.png', 621, 1053, 1.68, 0.25);
+seat(TEAMS[2], 'char_civil2.png', 639, 931, 1.601, 0.309);
+/* ---------- 입체 사람 캐릭터: 큰 머리, 빵빵한 볼, 통통한 몸 ---------- */
+const HR = 0.3;
+/* 머리 모양: 공을 볼 높이에서 옆으로 부풀리고 위는 살짝 눌러 준다 */
+function headShape(v) { const ny = v.y / HR, ck = Math.exp(-Math.pow(ny + 0.32, 2) / 0.13), top = Math.max(0, ny); v.x *= 1.1 + 0.24 * ck; v.z *= 1 + 0.1 * ck - 0.04 * top; v.y *= 0.96; return v; }
+function headPoint(yaw, pitch, out) { const v = new THREE.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(HR); return headShape(v).multiplyScalar(out || 1); }
+function shaped(radius, wSeg, hSeg, thetaLen) { const geo = new THREE.SphereGeometry(HR, wSeg, hSeg, 0, Math.PI * 2, 0, thetaLen || Math.PI), pos = geo.attributes.position, v = new THREE.Vector3(); for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i); headShape(v).multiplyScalar(radius); pos.setXYZ(i, v.x, v.y, v.z); } geo.computeVertexNormals(); return geo; }
+function faceTex(skin) { return canvasTex(1024, 512, (g, w, h) => { g.fillStyle = skin; g.fillRect(0, 0, w, h); [-1, 1].forEach((sd) => { const x = (0.25 + sd * 0.5 / (Math.PI * 2)) * w, y = (0.5 + 0.3 / Math.PI) * h, gr = g.createRadialGradient(x, y, 0, x, y, 46); gr.addColorStop(0, 'rgba(247,150,148,0.62)'); gr.addColorStop(0.55, 'rgba(247,160,156,0.3)'); gr.addColorStop(1, 'rgba(247,170,165,0)'); g.fillStyle = gr; g.fillRect(x - 50, y - 50, 100, 100); }); const nx = 0.25 * w, ny2 = (0.5 + 0.2 / Math.PI) * h, ng = g.createRadialGradient(nx, ny2, 0, nx, ny2, 20); ng.addColorStop(0, 'rgba(244,170,150,0.35)'); ng.addColorStop(1, 'rgba(244,170,150,0)'); g.fillStyle = ng; g.fillRect(nx - 22, ny2 - 22, 44, 44); }); }
+function human(t, cfg) {
+const mk = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r == null ? 0.7 : r, metalness: m || 0 });
+const skinM = new THREE.MeshStandardMaterial({ map: faceTex(cfg.skin || '#FBD9C6'), roughness: 0.62 }), skinP = mk(0xfbd9c6, 0.62), hairM = mk(cfg.hair, 0.42), cloth = mk(cfg.cloth, 0.92), shirt = mk(0xfffaf3, 0.8), ink = mk(0x1d1917, 0.12);
+const g = new THREE.Group(); g.position.set(t.x, 0, -2.7); scene.add(g);
+const add = (m, parent) => { m.castShadow = true; (parent || g).add(m); return m; };
+const ball = (r, mat, x, y, z, sx, sy, sz, parent) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 24), mat); m.position.set(x, y, z); m.scale.set(sx || 1, sy || 1, sz || 1); return add(m, parent); };
+/* 몸통과 옷 */
+const body = ball(0.28, cloth, 0, 0.9, 0, 1.2, 1.0, 0.92);
+ball(0.12, shirt, 0, 1.03, 0.16, 1.0, 1.2, 0.7);
+[-1, 1].forEach((sd) => { const lp = add(new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.26, 0.03, 3, 0.012), cloth)); lp.position.set(sd * 0.105, 0.98, 0.235); lp.rotation.set(-0.22, sd * 0.25, sd * 0.42); });
+if (cfg.tie) { const kn = ball(0.03, mk(cfg.tie, 0.8), 0, 1.08, 0.245, 1, 0.9, 0.7); const tie = add(new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.2, 4), mk(cfg.tie, 0.8))); tie.position.set(0, 0.96, 0.262); tie.rotation.set(Math.PI + 0.12, Math.PI / 4, 0); tie.scale.z = 0.5; }
+else { [-1, 1].forEach((sd) => { const cl = ball(0.06, shirt, sd * 0.07, 1.1, 0.2, 1.2, 0.5, 0.8); cl.rotation.z = sd * 0.5; }); ball(0.018, mk(0xc9a45c, 0.4, 0.5), 0, 1.0, 0.262); }
+/* 머리 */
+const head = new THREE.Group(); head.position.set(0, 1.43, 0.06); g.add(head);
+add(new THREE.Mesh(shaped(1, 64, 48), skinM), head);
+[-1, 1].forEach((sd) => { const e = headPoint(sd * 1.5, -0.02, 1.0); ball(0.062, skinP, e.x, e.y, e.z, 0.55, 1, 0.9, head); });
+/* 머리카락: 머리보다 조금 큰 덮개를 위·뒤로 옮겨 씌우면 이마선이 자연스럽게 생긴다 */
+const cap = add(new THREE.Mesh(shaped(1.07, 64, 40, Math.PI * (cfg.long ? 0.8 : 0.6)), hairM), head); cap.position.set(0, 0.03, -0.035);
+const lock = (yaw, pitch, len, wid, rot, out) => { const pnt = headPoint(yaw, pitch, out || 1.03), m = ball(0.1, hairM, pnt.x, pnt.y, pnt.z, len, 0.38, wid, head); m.lookAt(head.getWorldPosition(new THREE.Vector3()).add(pnt.clone().multiplyScalar(2))); m.rotateZ(rot); return m; };
+if (cfg.long) { [-0.62, -0.31, 0, 0.31, 0.62].forEach((yw, i) => lock(yw, 0.46 - Math.abs(yw) * 0.06, 0.95, 0.5, (i - 2) * 0.12)); [-1, 1].forEach((sd) => { const sp = headPoint(sd * 1.2, -0.25, 1.05); ball(0.12, hairM, sp.x, sp.y - 0.04, sp.z - 0.03, 0.42, 1.5, 0.95, head); }); }
+else { lock(-0.5, 0.62, 1.5, 0.6, 0.5); lock(-0.1, 0.56, 1.6, 0.6, 0.28); lock(0.42, 0.55, 1.35, 0.55, -0.35); lock(0.85, 0.5, 0.9, 0.5, -0.7); [-1, 1].forEach((sd) => { const sp = headPoint(sd * 1.25, 0.22, 1.04); ball(0.07, hairM, sp.x, sp.y, sp.z, 0.4, 1.3, 1, head); }); }
+/* 눈·눈썹·코·입 */
+const eyes = [-1, 1].map((sd) => { const pnt = headPoint(sd * 0.33, -0.1, 0.995), e = ball(0.031, ink, pnt.x, pnt.y, pnt.z, 1, 1.05, 0.55, head); e.castShadow = false; const hl = ball(0.009, new THREE.MeshBasicMaterial({ color: 0xffffff }), pnt.x - 0.008, pnt.y + 0.011, pnt.z + 0.016, 1, 1, 0.5, head); hl.castShadow = false; return [e, hl]; });
+[-1, 1].forEach((sd) => { const pnt = headPoint(sd * 0.34, 0.2, 1.005), br = add(new THREE.Mesh(new THREE.CapsuleGeometry(0.013, 0.07, 4, 10), hairM), head); br.castShadow = false; br.position.copy(pnt); br.rotation.set(0.1, 0, Math.PI / 2 + sd * 0.2); br.scale.z = 0.5; });
+{ const pnt = headPoint(0, -0.22, 1.0); ball(0.024, mk(0xf4b7a4, 0.6), pnt.x, pnt.y, pnt.z, 1.15, 0.85, 0.7, head).castShadow = false; }
+{ const pnt = headPoint(0, -0.37, 1.0), mo = add(new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.0075, 8, 20, Math.PI * 0.8), mk(0xb8645a, 0.5)), head); mo.castShadow = false; mo.position.set(pnt.x, pnt.y + 0.03, pnt.z + 0.002); mo.rotation.set(-0.3, 0, Math.PI + Math.PI * 0.1); }
+/* 팔과 손 */
+const arms = [-1, 1].map((sd) => { const a = new THREE.Group(); a.position.set(sd * 0.3, 1.02, 0.02); g.add(a);
+const up = add(new THREE.Mesh(new THREE.CapsuleGeometry(0.082, 0.14, 8, 16), cloth), a); up.position.set(sd * 0.01, -0.09, 0.07); up.rotation.set(0.75, 0, sd * 0.12);
+const fo = add(new THREE.Mesh(new THREE.CapsuleGeometry(0.074, 0.14, 8, 16), cloth), a); fo.position.set(-sd * 0.07, -0.19, 0.26); fo.rotation.set(1.35, 0, sd * 0.5);
+ball(0.035, shirt, -sd * 0.115, -0.212, 0.35, 1.5, 1.5, 0.6, a); ball(0.068, skinP, -sd * 0.135, -0.215, 0.41, 1, 0.82, 1.05, a); return a; });
+/* 업무 완료 때 안고 있는 결재판 */
+const folder = add(new THREE.Mesh(new RoundedBoxGeometry(0.34, 0.26, 0.03, 3, 0.012), mk(0x8f6b4a, 0.6))); folder.position.set(-0.03, 0.9, 0.33); folder.rotation.set(-0.35, 0, 0.08);
+box(0.4, 0.016, 0.14, M.white, t.x, 0.758, -2.3, { r: 0.006 });
+g.traverse((m) => { if (m.isMesh) { m.userData = { type: 'char', id: t.id }; clickable.push(m); } });
+people[t.id] = { g, head, arms, eyes, body, folder, ph: Math.random() * 6 }; seated[t.id] = true; applyLamp(t.id);
+}
+function paintPeople() { TEAMS.forEach((t) => { const pp = people[t.id]; if (!pp) return; pp.busy = teamTodo(t.id).length > 0; if (pp.folder) pp.folder.visible = !pp.busy; }); }
+function stepPeople(tm) { TEAMS.forEach((t) => { const pp = people[t.id]; if (!pp) return;
+if (pp.m) return; /* 그림 캐릭터는 내 자리를 향한 각도로 고정: 확대해도 따라 돌지 않는다 */
+const a = (tm || 0) + pp.ph, bl = (a % 3.9) < 0.12 ? 0.1 : 1; pp.eyes.forEach((e) => { e[0].scale.y = 1.05 * bl; e[1].visible = bl === 1; }); pp.body.scale.y = 1 + Math.sin(a * 1.3) * 0.012;
+if (pp.busy) { pp.arms.forEach((arm, k) => { arm.rotation.set(0, 0, 0); arm.position.y = 1.02 + Math.max(0, Math.sin(a * 11 + k * 2.2)) * 0.016; }); pp.head.rotation.set(0.08 + Math.sin(a * 0.9) * 0.02, Math.sin(a * 0.5) * 0.1, Math.sin(a * 0.7) * 0.02); }
+else { pp.arms[0].position.y = pp.arms[1].position.y = 1.02; pp.arms[0].rotation.set(-0.25, 0.35, 0); pp.arms[1].rotation.set(-2.5, 0, -0.35 + Math.sin(a * 3) * 0.12); pp.head.rotation.set(-0.06, 0, Math.sin(a * 1.5) * 0.05); } }); }
+/* 책상 전화기 (전등 반대쪽) */
+function phone(x, z, ry) {
+const mk = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 }), bodyM = mk(0xeadbc4), dk = mk(0xbc9e78);
+const g = new THREE.Group(); g.position.set(x, 0.75, z); g.rotation.y = ry || 0; scene.add(g);
+const base = box(0.21, 0.055, 0.25, bodyM, 0, 0.04, 0, { parent: g, r: 0.018 }); base.rotation.x = 0.16;
+[-0.09, 0.09].forEach((dz) => box(0.07, 0.03, 0.05, bodyM, -0.058, 0.082 - dz * 0.16, dz, { parent: g, r: 0.012 }));
+const hs = new THREE.Mesh(new THREE.CapsuleGeometry(0.024, 0.17, 6, 14), dk); hs.rotation.x = Math.PI / 2 + 0.16; hs.position.set(-0.058, 0.112, 0); hs.castShadow = true; g.add(hs);
+[-0.095, 0.095].forEach((dz) => { const cup = new THREE.Mesh(new THREE.SphereGeometry(0.034, 16, 12), dk); cup.scale.set(1, 0.8, 1); cup.position.set(-0.058, 0.108 - dz * 0.16, dz); cup.castShadow = true; g.add(cup); });
+const scr = box(0.085, 0.006, 0.045, mk(0x8a7b68), 0.045, 0.085, -0.075, { parent: g, noCast: true }); scr.rotation.x = 0.16;
+for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { const k = box(0.02, 0.008, 0.02, dk, 0.018 + c * 0.028, 0.074 - (r * 0.03 - 0.02) * 0.16, -0.02 + r * 0.03, { parent: g, noCast: true, r: 0.003 }); k.rotation.x = 0.16; }
+}
+TEAMS.forEach((t) => phone(t.x + 0.4, -2.14, Math.PI));
+/* 빛 */
+scene.add(new THREE.HemisphereLight(0xffffff, 0xf7f2ea, 2.12));
+scene.add(new THREE.AmbientLight(0xffffff, 0.78));
+const sun = new THREE.DirectionalLight(0xfff6ea, 0.32); sun.position.set(8, 4.6, 1.6); sun.target.position.set(0, 0.6, -0.6); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.left = -8; sun.shadow.camera.right = 8; sun.shadow.camera.top = 6; sun.shadow.camera.bottom = -6; sun.shadow.camera.near = 1; sun.shadow.camera.far = 20; sun.shadow.bias = -0.0005;
+scene.add(sun); scene.add(sun.target);
+const fill = new THREE.DirectionalLight(0xffffff, 0.12); fill.position.set(-2, 3, 4); scene.add(fill);
+
+/* ---------- 카메라와 움직임 ---------- */
+const EYE = 1.38, SEAT = { x: 0, z: 1.6 }, HFOV = 84, SHIFT = 0.15;
+const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 40); camera.rotation.order = 'YXZ';
+const cam = { x: SEAT.x, z: SEAT.z, yaw: 0, tx: SEAT.x, tz: SEAT.z, tyaw: 0 };
+function target() { const t = TEAMS.find((v) => v.id === ui.team); return t ? { x: t.x * 0.85, z: -0.25 } : SEAT; }
+function go(yaw, patch) { Object.assign(ui, patch || {}); ui.yaw = Math.max(-90, Math.min(90, yaw)); const t = target(); cam.tx = t.x; cam.tz = t.z; cam.tyaw = ui.yaw; refresh(); }
+
+let renderer = null;
+const canvas = $('scene');
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); } catch (e) { renderer = null; }
+if (!renderer) { $('nogl').classList.remove('hide'); }
+else { renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; }
+const css = new CSS3DRenderer();
+css.domElement.style.position = 'fixed'; css.domElement.style.left = '0'; css.domElement.style.pointerEvents = 'none';
+canvas.parentNode.insertBefore(css.domElement, canvas.nextSibling);
+function resize() {
+const w = window.innerWidth, h = window.innerHeight || 1;
+camera.aspect = w / h; camera.fov = 2 * Math.atan(Math.tan(HFOV * Math.PI / 360) / camera.aspect) * 180 / Math.PI; camera.updateProjectionMatrix(); camera.projectionMatrix.elements[9] = -SHIFT; camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+if (renderer) { renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(w, h, false); }
+css.setSize(w, h); css.domElement.style.overflow = 'visible'; css.domElement.style.top = (-SHIFT * h / 2) + 'px';
+}
+window.addEventListener('resize', resize); resize();
+let dragging = false, drag = null, lastT = 0;
+function tick(now) {
+const k = 0.12, dt = Math.min(0.05, ((now || 0) - lastT) / 1000 || 0.016); lastT = now || 0; stepSnow(dt); stepPeople((now || 0) / 1000);
+cam.x += (cam.tx - cam.x) * k; cam.z += (cam.tz - cam.z) * k; cam.yaw += (cam.tyaw - cam.yaw) * (dragging ? 0.5 : k);
+camera.position.set(cam.x, EYE, cam.z); camera.rotation.set(0, -cam.yaw * Math.PI / 180, 0);
+if (renderer) renderer.render(scene, camera);
+css.render(scene, camera);
+requestAnimationFrame(tick);
+}
+
+/* ---------- 조작 ---------- */
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+function pick(e) { const r = canvas.getBoundingClientRect(); ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); ray.setFromCamera(ptr, camera); const hits = ray.intersectObjects(clickable, false); return hits.find((h) => h.object.userData.type === 'lamp') || hits.find((h) => h.object.userData.type === 'char') || hits[0] || null; }
+canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, yaw: cam.tyaw, moved: false }; });
+canvas.addEventListener('pointermove', (e) => {
+if (!drag) { canvas.style.cursor = pick(e) ? 'pointer' : 'grab'; return; }
+const dx = e.clientX - drag.x; if (Math.abs(dx) > 8) drag.moved = true;
+if (!drag.moved) return;
+dragging = true; canvas.style.cursor = 'grabbing';
+if (ui.team) { ui.team = null; const t = target(); cam.tx = t.x; cam.tz = t.z; refresh(); }
+ui.yaw = Math.max(-90, Math.min(90, drag.yaw - dx * HFOV / window.innerWidth)); cam.tyaw = ui.yaw; paintMenu();
+});
+function endDrag(e) {
+if (!drag) return; const moved = drag.moved; drag = null; dragging = false; canvas.style.cursor = 'grab';
+if (moved || !e) return;
+const hit = pick(e); if (!hit) return;
+const u = hit.object.userData;
+if (u.type === 'lamp') { if (u.id === 'me') { store.lamps.me = store.lamps.me === false; save(); applyLamp('me'); } return; }
+if (u.type === 'char') { go(0, { team: ui.team === u.id ? null : u.id, drawer: null, folder: null }); return; }
+if (u.type === 'team') go(0, { team: ui.team === u.id ? null : u.id, drawer: null, folder: null });
+if (u.type === 'drawer') go(90, { team: null, folder: null, drawer: ui.drawer === u.n ? null : u.n });
+if (u.type === 'folder') { if (u.k === 0) { go(90, { team: null, drawer: null, folder: null }); openRecords(); } else if (u.k === 1) { go(90, { team: null, drawer: null, folder: null }); openJournal(); } else { const on = ui.folder === u.k ? null : u.k; if (on != null) { $('fTitle').value = ''; $('fBody').value = ''; } go(90, { team: null, drawer: null, folder: on }); } }
+if (u.type === 'board') { go(-90, { team: null, drawer: null }); openDay(u.idx, hit.uv); }
+}
+canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', () => endDrag(null)); canvas.addEventListener('pointerleave', () => endDrag(null));
+window.addEventListener('keydown', (e) => {
+if (!$('lock').classList.contains('hide')) { if (e.target && e.target.id === 'keyInp') { if (e.key === 'Enter') saveKey(); return; } if (needKey()) return; if (e.key === 'Enter') { e.preventDefault(); submitPin(); } else if (document.activeElement !== $('pinInp')) $('pinInp').focus(); return; }
+if (e.key === 'Escape' && ui.team && !ui.edit) { e.preventDefault(); go(0, { team: null }); return; }
+if (ui.edit || !$('journal').classList.contains('hide') || !$('records').classList.contains('hide') || (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))) return;
+const d = e.key === 'ArrowLeft' ? -15 : e.key === 'ArrowRight' ? 15 : 0; if (!d) return;
+e.preventDefault(); go(ui.yaw + d, { team: null });
+});
+function openDay(i, uv) {
+if (!uv) return;
+const { y, m } = calInfo(i); const px = uv.x * CAL.W, py = (1 - uv.y) * CAL.H;
+const cw = (CAL.W - CAL.pad * 2) / 7, ch = (CAL.H - CAL.top - 14) / CAL.rows;
+const c = Math.floor((px - CAL.pad) / cw), r = Math.floor((py - CAL.top) / ch);
+if (c < 0 || c > 6 || r < 0 || r >= CAL.rows) return;
+const d = r * 7 + c - new Date(y, m, 1).getDay() + 1; if (d < 1 || d > new Date(y, m + 1, 0).getDate()) return;
+ui.edit = { date: iso(y, m, d), label: (m + 1) + '월 ' + d + '일' }; ui.dType = 'w'; ui.dStar = false; ui.editing = null; $('edText').value = ''; $('edStart').value = ui.edit.date; $('edEnd').value = ui.edit.date; refresh();
+}
+
+/* ---------- 화면 위 메뉴와 창 ---------- */
+function paintMenu() {
+const near = Math.max(-90, Math.min(90, Math.round(ui.yaw / 90) * 90)), p = pendingAll(), menu = $('menu'); menu.textContent = '';
+[[-90, '캘린더'], [0, '정면'], [90, '접수함']].forEach(([a, name]) => {
+const sel = near === a;
+const b = el('button', { type: 'button', 'aria-pressed': String(sel), 'aria-label': a === 90 ? '접수함, 미처리 ' + p + '건' : name, style: 'position:relative;min-height:52px;padding:0 30px;border:none;border-radius:16px;font-size:17px;font-weight:700;cursor:pointer;background:' + (sel ? '#7A6046' : 'transparent') + ';color:' + (sel ? '#fff' : '#4A3A2C') }, name);
+if (a === 90 && p > 0) b.appendChild(el('span', { 'aria-hidden': 'true', style: 'position:absolute;top:-10px;right:-10px;min-width:28px;height:28px;box-sizing:border-box;padding:0 8px;border-radius:14px;border:2px solid #fff;background:#BC7F62;color:#fff;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center' }, String(p)));
+b.addEventListener('click', () => go(a, { team: null, drawer: a === 90 ? ui.drawer : null, folder: a === 90 ? ui.folder : null }));
+menu.appendChild(b);
+});
+const ib = $('inboxBadge'); ib.textContent = String(p); ib.classList.toggle('hide', p === 0); $('inboxBtn').setAttribute('aria-label', '접수함, 미처리 ' + p + '건');
+const t = TEAMS.find((v) => v.id === ui.team);
+$('viewTitle').textContent = t ? t.name : near === -90 ? '캘린더' : near === 90 ? '접수함' : '업무 오피스';
+}
+function refresh() {
+if (ui.folder != null || ui.team) ui.inbox = false;
+paintPeople();
+paintMenu();
+const t = TEAMS.find((v) => v.id === ui.team);
+$('teamCard').classList.toggle('hide', !t);
+if (t) { const all = REQS.filter((q) => teamOf(q) === t.id), done = all.filter((q) => store.done[q.id]).length, pct = all.length ? Math.round(done / all.length * 100) : 100;
+$('teamName').textContent = t.name + ' 업무 진척도'; $('teamPct').textContent = pct + '%'; $('teamBarIn').style.width = pct + '%'; $('teamBar').setAttribute('aria-label', '진척도 ' + pct + '%');
+$('teamSum').textContent = all.length ? '전체 ' + all.length + '건 중 ' + done + '건 완료, ' + (all.length - done) + '건 남음' : '들어온 민원이 없습니다';
+const box2 = $('teamRooms'); box2.textContent = ''; const kinds = Array.from(new Set(all.map((q) => q.kind)));
+kinds.forEach((k) => { const ks = all.filter((q) => q.kind === k), kd = ks.filter((q) => store.done[q.id]).length, r = el('div', { style: 'display:flex;align-items:center;gap:10px' });
+r.appendChild(el('span', { style: 'width:150px;flex-shrink:0;overflow-wrap:anywhere;color:#4A3A2C' }, KIND[k]));
+const bar = el('div', { style: 'flex:1 1 0;height:8px;border-radius:4px;background:rgba(224,201,166,.45);overflow:hidden' }); bar.appendChild(el('div', { style: 'height:100%;border-radius:4px;background:#BC9E78;width:' + Math.round(kd / ks.length * 100) + '%' })); r.appendChild(bar);
+r.appendChild(el('span', { style: 'width:44px;flex-shrink:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:#4A3A2C' }, kd + ' / ' + ks.length)); box2.appendChild(r); }); }
+$('drawerCard').classList.toggle('hide', !ui.drawer && !ui.inbox);
+$('drawerBack').classList.toggle('hide', !(ui.drawer && ui.inbox));
+if (!ui.drawer && ui.inbox) {
+/* 접수함 전체: 수납함 여덟 칸과 칸마다 처리할 건수 */
+$('drawerTitle').textContent = '접수함'; $('drawerSummary').textContent = '처리할 민원 ' + pendingAll() + '건';
+const L = $('drawerList'); L.textContent = '';
+for (let n = 1; n <= 8; n++) { const c = pendingOf(n);
+const b = el('button', { type: 'button', style: 'min-height:40px;padding:0 12px;border-radius:10px;border:2px solid #EFE6D8;background:#fff;color:#4A3A2C;font:inherit;font-size:14px;text-align:left;cursor:pointer;display:flex;align-items:center;gap:10px' });
+b.appendChild(el('span', { style: 'flex:1 1 0;min-width:0;overflow-wrap:anywhere;font-weight:' + (c ? 700 : 400) }, CIRC[n] + ' ' + nameOf(n)));
+b.appendChild(el('span', { style: 'flex-shrink:0;min-width:24px;height:24px;box-sizing:border-box;padding:0 7px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:' + (c ? '#BC7F62' : '#EFE6D8') + ';color:' + (c ? '#fff' : '#8A7B68') }, String(c)));
+b.addEventListener('click', () => go(90, { team: null, folder: null, drawer: n })); L.appendChild(b); }
+}
+if (ui.drawer) {
+const n = ui.drawer, list = REQS.filter((q) => trayOf(q.kind) === n && !store.done[q.id]), ymd = two(NOW.getFullYear() % 100) + two(NOW.getMonth() + 1) + two(NOW.getDate());
+$('drawerTitle').textContent = CIRC[n] + ' ' + nameOf(n); $('drawerSummary').textContent = list.length + '건';
+const L = $('drawerList'); L.textContent = '';
+if (!list.length) L.appendChild(el('div', { style: 'padding:22px 12px;border-radius:10px;border:2px dashed #E3D7C4;color:#8A7B68;text-align:center' }, '처리할 민원이 없습니다'));
+list.forEach((q) => {
+const row = el('div', { style: 'box-sizing:border-box;padding:10px 12px;border-radius:10px;border:2px solid #EFE6D8;display:flex;flex-direction:column;gap:6px' });
+const top = el('div', { style: 'display:flex;align-items:center;gap:8px' });
+top.appendChild(el('span', { style: 'flex-shrink:0;padding:2px 8px;border-radius:10px;background:#F6EEE1;font-size:11px;font-weight:700;color:#8A7B68' }, q.who));
+top.appendChild(el('span', { style: 'flex:1 1 0;min-width:0;font-size:15px;font-weight:700;overflow-wrap:anywhere' }, KIND[q.kind]));
+const b = el('button', { type: 'button', style: 'min-height:28px;padding:0 10px;flex-shrink:0;border:none;border-radius:8px;background:#7A6046;color:#fff;font-size:12px;font-weight:700;cursor:pointer' }, '✓ 완료');
+b.setAttribute('aria-label', KIND[q.kind] + ' 처리 완료'); b.addEventListener('click', () => { store.done[q.id] = todayIso; save(); refresh(); syncDone(q, todayIso); }); top.appendChild(b); row.appendChild(top);
+const meta = el('div', { style: 'display:grid;grid-template-columns:auto 1fr;column-gap:10px;row-gap:2px;font-size:12px' });
+[['학과·학번', q.dept + ' · ' + q.sid], ['접수', recNo(q) + ' · ' + q.time], ['연락처', q.email]].concat(q.custom ? [['직접 작성', q.custom]] : []).concat(q.memo ? [['요청 내용', q.memo]] : []).forEach(([k, v]) => { meta.appendChild(el('span', { style: 'color:#8A7B68;white-space:nowrap' }, k)); meta.appendChild(el('span', { style: 'min-width:0;overflow-wrap:anywhere' }, v)); });
+row.appendChild(meta); L.appendChild(row);
+});
+}
+for (let n = 1; n <= 8; n++) paintDrawer(n);
+$('editor').classList.toggle('hide', !ui.edit);
+if (ui.edit) paintEditor();
+folders.forEach((f, k) => paintFolderDoor(k));
+paintFolder();
+}
+const SMALL = 'min-height:30px;padding:0 9px;border-radius:8px;background:#fff;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;border:2px solid #E3D7C4';
+function paintEditor() {
+$('edTitle').textContent = ui.edit.label + ' 일정'; const items = $('edItems'); items.textContent = '';
+const list = store.ranges.filter((g) => g.s <= ui.edit.date && ui.edit.date <= g.e), md = (t) => Number(t.slice(5, 7)) + '/' + Number(t.slice(8));
+if (!list.length) items.appendChild(el('div', { style: 'color:#8A7B68' }, '적힌 일정이 없습니다'));
+list.forEach((it) => {
+const r = el('div', { style: 'display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:8px;background:' + TYPES[it.type].bg + ';outline:' + (ui.editing === it ? '2px solid #7A6046' : 'none') });
+const tx = el('span', { style: 'flex:1 1 0;min-width:0;overflow-wrap:anywhere;font-weight:700' }, (it.star ? '☆ ' : '') + it.text); if (it.s !== it.e) tx.appendChild(el('span', { style: 'font-weight:400' }, ' (' + md(it.s) + '~' + md(it.e) + ')')); r.appendChild(tx);
+const ed = el('button', { type: 'button', style: SMALL + ';color:#7A6046' }, '수정'); ed.addEventListener('click', () => { ui.editing = it; ui.dType = it.type; ui.dStar = !!it.star; $('edText').value = it.text; $('edStart').value = it.s; $('edEnd').value = it.e; refresh(); $('edText').focus(); }); r.appendChild(ed);
+const dl = el('button', { type: 'button', style: SMALL + ';color:#B5654A' }, '삭제'); dl.addEventListener('click', () => { store.ranges = store.ranges.filter((x) => x !== it); if (ui.editing === it) resetForm(); save(); paintCal(0); paintCal(1); refresh(); }); r.appendChild(dl);
+items.appendChild(r);
+});
+$('edFormTitle').textContent = ui.editing ? '일정 수정' : '새 일정'; $('edAdd').textContent = ui.editing ? '수정 저장' : '적기'; $('edCancel').classList.toggle('hide', !ui.editing);
+const ty = $('edTypes'); ty.textContent = '';
+['w', 'p', 'v'].forEach((id) => { const sel = ui.dType === id; const b = el('button', { type: 'button', 'aria-pressed': String(sel), style: 'min-height:36px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;color:#4A3A2C;background:' + TYPES[id].bg + ';border:3px solid ' + (sel ? '#7A6046' : 'transparent') }, TYPES[id].name); b.addEventListener('click', () => { ui.dType = id; refresh(); }); ty.appendChild(b); });
+const sb = el('button', { type: 'button', 'aria-pressed': String(ui.dStar), style: 'min-height:36px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;background:#fff;color:' + (ui.dStar ? '#7A6046' : '#8A7B68') + ';border:3px solid ' + (ui.dStar ? '#7A6046' : '#E3D7C4') }, '☆ 중요'); sb.addEventListener('click', () => { ui.dStar = !ui.dStar; refresh(); }); ty.appendChild(sb);
+}
+function resetForm() { ui.editing = null; ui.dStar = false; ui.dType = 'w'; $('edText').value = ''; if (ui.edit) { $('edStart').value = ui.edit.date; $('edEnd').value = ui.edit.date; } }
+/* ---------- 폴더(낮은 장) ---------- */
+function paintFolder() {
+$('folderCard').classList.toggle('hide', ui.folder == null); if (ui.folder == null) return;
+const f = folderOf(ui.folder), L = $('fList'); L.textContent = ''; $('fTitleBar').textContent = f.name;
+if (!f.items.length) L.appendChild(el('div', { style: 'padding:16px;border-radius:10px;border:2px dashed #E3D7C4;color:#8A7B68;text-align:center' }, '아직 넣어 둔 것이 없습니다'));
+f.items.forEach((it) => {
+const r = el('div', { style: 'display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:10px;border:2px solid #EFE6D8' });
+const info = el('div', { style: 'flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px' }); if (it.t) info.appendChild(el('div', { style: 'font-weight:700;overflow-wrap:anywhere' }, it.t));
+if (/^https?:\/\/\S+$/.test(it.c)) info.appendChild(el('a', { href: it.c, target: '_blank', rel: 'noopener noreferrer', style: 'color:#7A6046;overflow-wrap:anywhere' }, it.c)); else if (it.c) info.appendChild(el('div', { style: 'white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5' }, it.c));
+const dl = el('button', { type: 'button', style: SMALL + ';color:#B5654A' }, '삭제'); dl.addEventListener('click', () => { f.items = f.items.filter((x) => x !== it); save(); paintFolder(); });
+r.appendChild(info); r.appendChild(dl); L.appendChild(r);
+});
+}
+$('fAdd').addEventListener('click', () => { if (ui.folder == null) return; const t = $('fTitle').value.trim(), c = $('fBody').value.trim(); if (!t && !c) return; folderOf(ui.folder).items.push({ t, c }); save(); $('fTitle').value = ''; $('fBody').value = ''; paintFolder(); });
+$('fClose').addEventListener('click', () => go(ui.yaw, { folder: null }));
+/* ---------- 업무처리기록(폴더 1): 엑셀식 필터 ---------- */
+const recNo = (q) => q.no || (two(NOW.getFullYear() % 100) + two(NOW.getMonth() + 1) + two(NOW.getDate()) + '-' + two(q.id));
+const RCOLS = [{ t: '접수번호', f: recNo }, { t: '접수일', f: (q) => q.date || todayIso }, { t: '분류', f: (q) => KIND[q.kind] }, { t: '민원인', f: (q) => q.who }, { t: '학과', f: (q) => q.dept }, { t: '학번', f: (q) => q.sid }, { t: '처리일', f: (q) => doneDate(q.id) }];
+const rec = { sort: { c: 6, dir: -1 }, hide: {}, open: null };
+function openRecords() { $('rSearch').value = ''; rec.open = null; $('records').classList.remove('hide'); paintRecords(); }
+function paintRecords() {
+const word = $('rSearch').value.trim(), T = $('rTable'); T.textContent = '';
+const all = REQS.filter((q) => store.done[q.id]);
+const rows = all.filter((q) => RCOLS.every((col, c) => !(rec.hide[c] && rec.hide[c][col.f(q)])) && (!word || RCOLS.map((col) => col.f(q)).join(' ').indexOf(word) >= 0))
+.sort((a, b) => { const x = RCOLS[rec.sort.c].f(a), y = RCOLS[rec.sort.c].f(b); return (x < y ? -1 : x > y ? 1 : (recNo(a) < recNo(b) ? -1 : 1)) * rec.sort.dir; });
+$('rCount').textContent = rows.length + '건 / 전체 ' + all.length + '건';
+const TH = 'position:sticky;top:0;background:#F6EEE1;text-align:left;padding:0;white-space:nowrap;border-bottom:2px solid #E3D7C4', TD = 'padding:8px 10px;border-bottom:1px solid #EFE6D8;vertical-align:top;overflow-wrap:anywhere';
+const hr = el('tr', {});
+RCOLS.forEach((col, c) => {
+const on = rec.hide[c] && Object.keys(rec.hide[c]).length > 0, sorted = rec.sort.c === c;
+const th = el('th', { style: TH }), b = el('button', { type: 'button', 'aria-haspopup': 'true', 'aria-expanded': String(rec.open === c), 'aria-label': col.t + ' 정렬과 필터', style: 'width:100%;min-height:36px;padding:0 10px;border:none;background:' + (on ? '#EFE0C9' : 'transparent') + ';display:flex;align-items:center;justify-content:space-between;gap:8px;font:inherit;font-weight:700;color:#4A3A2C;cursor:pointer' });
+b.appendChild(el('span', {}, col.t + (sorted ? (rec.sort.dir > 0 ? ' ↑' : ' ↓') : ''))); b.appendChild(el('span', { 'aria-hidden': 'true', style: 'font-size:10px;color:' + (on ? '#7A6046' : '#8A7B68') }, '▼'));
+b.addEventListener('click', () => { rec.open = rec.open === c ? null : c; paintRecords(); if (rec.open === c) placeMenu(b); });
+th.appendChild(b); hr.appendChild(th);
+});
+hr.appendChild(el('th', { style: TH })); const thd = el('thead', {}); thd.appendChild(hr); T.appendChild(thd);
+const tb = el('tbody', {});
+if (!rows.length) { const r = el('tr', {}); r.appendChild(el('td', { colspan: '8', style: TD + ';text-align:center;color:#8A7B68;padding:28px 10px' }, '조건에 맞는 처리 기록이 없습니다')); tb.appendChild(r); }
+rows.forEach((q) => { const r = el('tr', {}); RCOLS.forEach((col) => r.appendChild(el('td', { style: TD }, col.f(q)))); const cc = el('td', { style: TD }), b = el('button', { type: 'button', style: SMALL + ';color:#7A6046' }, '되돌리기'); b.addEventListener('click', () => { delete store.done[q.id]; save(); refresh(); paintRecords(); syncDone(q, ''); }); cc.appendChild(b); r.appendChild(cc); tb.appendChild(r); });
+T.appendChild(tb);
+paintMenuBox(all);
+}
+function placeMenu(btn) { const r = btn.getBoundingClientRect(), m = $('rMenu'); m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 240)) + 'px'; m.style.top = (r.bottom + 4) + 'px'; }
+function paintMenuBox(all) {
+const m = $('rMenu'); m.classList.toggle('hide', rec.open == null); if (rec.open == null) return;
+const c = rec.open, col = RCOLS[c], hide = rec.hide[c] || (rec.hide[c] = {}), keep = { left: m.style.left, top: m.style.top }; m.textContent = ''; m.style.left = keep.left; m.style.top = keep.top;
+const MB = 'min-height:32px;padding:0 8px;border:none;border-radius:6px;background:#F6EEE1;text-align:left;font:inherit;color:#4A3A2C;cursor:pointer';
+[['오름차순 정렬 ↑', 1], ['내림차순 정렬 ↓', -1]].forEach(([t, dir]) => { const b = el('button', { type: 'button', style: MB + (rec.sort.c === c && rec.sort.dir === dir ? ';font-weight:700;background:#EFE0C9' : '') }, t); b.addEventListener('click', () => { rec.sort = { c, dir }; paintRecords(); }); m.appendChild(b); });
+m.appendChild(el('div', { style: 'height:1px;background:#E3D7C4;margin:4px 0' }));
+const vals = Array.from(new Set(all.map((q) => col.f(q)))).sort();
+const row = (text, checked, fn, bold) => { const l = el('label', { style: 'display:flex;align-items:center;gap:8px;min-height:28px;padding:0 4px;cursor:pointer;overflow-wrap:anywhere' + (bold ? ';font-weight:700' : '') }), cb = el('input', { type: 'checkbox', style: 'width:16px;height:16px;flex-shrink:0' }); cb.checked = checked; cb.addEventListener('change', () => { fn(cb.checked); paintRecords(); }); l.appendChild(cb); l.appendChild(el('span', {}, text)); m.appendChild(l); };
+row('(모두 선택)', vals.every((v) => !hide[v]), (on) => { rec.hide[c] = {}; if (!on) vals.forEach((v) => { rec.hide[c][v] = true; }); }, true);
+vals.forEach((v) => row(v, !hide[v], (on) => { if (on) delete hide[v]; else hide[v] = true; }));
+const cl = el('button', { type: 'button', style: MB + ';text-align:center;font-weight:700;background:#7A6046;color:#fff;margin-top:4px' }, '닫기'); cl.addEventListener('click', () => { rec.open = null; paintRecords(); }); m.appendChild(cl);
+}
+$('rSearch').addEventListener('input', paintRecords);
+$('rClose').addEventListener('click', () => { rec.open = null; $('rMenu').classList.add('hide'); $('records').classList.add('hide'); });
+/* ---------- 일지(메모장) ---------- */
+function newNote() { const n = { id: Date.now(), date: todayIso, text: '' }; store.notes.push(n); return n; }
+function openJournal() { ui.note = store.notes.find((n) => n.date === todayIso) || newNote(); $('journal').classList.remove('hide'); paintJournal(); $('jText').focus(); }
+function paintJList() {
+const L = $('jList'); L.textContent = '';
+store.notes.slice().sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id)).forEach((n) => {
+const sel = n === ui.note, first = (n.text.split('\n').find((x) => x.trim()) || '(내용 없음)').trim();
+const b = el('button', { type: 'button', 'aria-pressed': String(sel), style: 'text-align:left;padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;flex-direction:column;gap:2px;background:' + (sel ? '#7A6046' : '#fff') + ';color:' + (sel ? '#fff' : '#4A3A2C') + ';border:2px solid ' + (sel ? '#7A6046' : '#E3D7C4') });
+b.appendChild(el('span', { style: 'font-size:12px;font-weight:700' }, n.date)); b.appendChild(el('span', { style: 'font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, first));
+b.addEventListener('click', () => { ui.note = n; paintJournal(); }); L.appendChild(b);
+});
+}
+function paintJournal() {
+const side = $('jSide'); side.style.width = ui.jMin ? '54px' : '25%'; side.style.minWidth = ui.jMin ? '54px' : '190px';
+$('jSideTitle').classList.toggle('hide', ui.jMin); $('jList').classList.toggle('hide', ui.jMin);
+$('jToggle').textContent = ui.jMin ? '▶' : '◀'; $('jToggle').setAttribute('aria-label', ui.jMin ? '이전 기록 펼치기' : '이전 기록 접기');
+$('jDate').value = ui.note.date; $('jText').value = ui.note.text; paintJList();
+}
+$('jToggle').addEventListener('click', () => { ui.jMin = !ui.jMin; paintJournal(); });
+$('jText').addEventListener('input', () => { ui.note.text = $('jText').value; save(); paintJList(); });
+$('jDate').addEventListener('change', () => { if ($('jDate').value) { ui.note.date = $('jDate').value; save(); paintJList(); } });
+$('jNew').addEventListener('click', () => { ui.note = newNote(); save(); paintJournal(); $('jText').focus(); });
+$('jDel').addEventListener('click', () => { store.notes = store.notes.filter((n) => n !== ui.note); ui.note = store.notes[store.notes.length - 1] || newNote(); save(); paintJournal(); });
+$('jClose').addEventListener('click', () => { store.notes = store.notes.filter((n) => n.text.trim()); save(); $('journal').classList.add('hide'); });
+$('teamBack').addEventListener('click', () => go(0, { team: null }));
+$('edClose').addEventListener('click', () => { ui.edit = null; ui.editing = null; refresh(); });
+$('edCancel').addEventListener('click', () => { resetForm(); refresh(); });
+$('edStart').addEventListener('change', () => { if ($('edEnd').value < $('edStart').value) $('edEnd').value = $('edStart').value; });
+$('edAdd').addEventListener('click', () => { const t = $('edText').value.trim(); if (!t || !ui.edit) return; const a = $('edStart').value || ui.edit.date; let b = $('edEnd').value || a; if (b < a) b = a; if (ui.editing) Object.assign(ui.editing, { type: ui.dType, text: t, star: ui.dStar, s: a, e: b }); else store.ranges.push({ type: ui.dType, text: t, star: ui.dStar, s: a, e: b }); resetForm(); save(); paintCal(0); paintCal(1); refresh(); });
+$('drawerClose').addEventListener('click', () => go(ui.yaw, { drawer: null, inbox: false }));
+$('drawerBack').addEventListener('click', () => go(ui.yaw, { drawer: null }));
+$('today').textContent = NOW.getFullYear() + '. ' + (NOW.getMonth() + 1) + '. ' + NOW.getDate() + '. (' + '일월화수목금토'[NOW.getDay()] + ')';
+
+/* ---------- 설정: 수납함 이름과 민원 종류 배정 ---------- */
+const FIELD = 'height:44px;box-sizing:border-box;padding:0 12px;border-radius:10px;border:2px solid #E3D7C4;font-size:15px;color:#4A3A2C;background:#fff;min-width:0';
+function paintSettings() {
+const N = $('setNames'); N.textContent = '';
+for (let n = 1; n <= 8; n++) {
+const row = el('label', { style: 'display:flex;align-items:center;gap:10px' });
+row.appendChild(el('span', { style: 'flex-shrink:0;width:22px;font-size:18px;font-weight:700;color:#7A6046;text-align:center' }, String(n)));
+const inp = el('input', { type: 'text', maxlength: '24', 'aria-label': n + '번 수납함 이름', placeholder: NAME0[n], style: FIELD + ';flex:1 1 0' }); inp.value = nameOf(n);
+inp.addEventListener('input', () => { store.names[n] = inp.value.trim(); save(); refresh(); pushConfig(); });
+row.appendChild(inp); N.appendChild(row);
+}
+const K = $('setKinds'); K.textContent = '';
+Object.keys(KIND).forEach((kind) => {
+const row = el('label', { style: 'display:flex;align-items:center;gap:10px' });
+row.appendChild(el('span', { style: 'flex:1 1 0;min-width:0;font-size:14px' }, KIND[kind]));
+const sel = el('select', { 'aria-label': KIND[kind] + ' 수납함 번호', style: FIELD + ';width:84px;flex-shrink:0' });
+for (let n = 1; n <= 8; n++) { const o = el('option', { value: String(n) }, n + '번'); if (trayOf(kind) === n) o.selected = true; sel.appendChild(o); }
+sel.addEventListener('change', () => { store.tray[kind] = Number(sel.value); save(); refresh(); pushConfig(); });
+row.appendChild(sel); K.appendChild(row);
+});
+}
+$('inboxBtn').addEventListener('click', () => go(90, { team: null, folder: null, drawer: null, inbox: !(ui.inbox && !ui.drawer) }));
+$('setBtn').addEventListener('click', () => { paintSettings(); $('settings').classList.remove('hide'); });
+$('setClose').addEventListener('click', () => $('settings').classList.add('hide'));
+
+/* ---------- 잠금 ---------- */
+let pin = '';
+function paintLock(msg) { const d = $('dots'); d.textContent = ''; for (let i = 0; i < 4; i++) d.appendChild(el('div', { style: 'width:18px;height:18px;box-sizing:border-box;border-radius:9px;border:2px solid #7A6046;background:' + (i < pin.length ? '#7A6046' : 'transparent') })); $('pinMsg').textContent = msg || ''; }
+const needKey = () => !!API && !DEVICE;
+function paintKey() { const need = needKey(); $('keyBox').style.display = need ? 'flex' : 'none'; $('pinInp').style.display = need ? 'none' : 'block'; setTimeout(() => $(need ? 'keyInp' : 'pinInp').focus(), 0); }
+function saveKey() { const v = $('keyInp').value.trim(); if (!v) return; DEVICE = v; $('keyInp').value = ''; $('keyInp').blur(); try { localStorage.setItem(KEY_SLOT, v); } catch (e) {} paintKey(); paintLock('이제 비밀번호를 적고 Enter를 눌러 주세요'); }
+function dropKey() { DEVICE = ''; try { localStorage.removeItem(KEY_SLOT); } catch (e) {} paintKey(); }
+$('keyOk').addEventListener('click', saveKey);
+function submitPin() {
+if (needKey()) return; const tried = $('pinInp').value; if (!tried) return; $('pinInp').value = '';
+if (!API) { if (tried === DEMO_PIN) { paintLock(); $('lock').classList.add('hide'); $('pinInp').blur(); } else paintLock('비밀번호가 맞지 않습니다'); return; }
+paintLock('확인하는 중입니다'); unlock(tried);
+}
+function press(k) {
+if (needKey()) return;
+if (k === '←') { pin = pin.slice(0, -1); paintLock(); return; }
+pin += k; if (pin.length < 4) { paintLock(); return; }
+const tried = pin; pin = '';
+if (!API) { if (tried === DEMO_PIN) { paintLock(); $('lock').classList.add('hide'); } else paintLock('PIN이 맞지 않습니다'); return; }
+paintLock('확인하는 중입니다'); unlock(tried);
+}
+['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '←'].forEach((k) => { const b = el('button', { type: 'button', 'aria-label': k === '←' ? '지우기' : k, style: 'width:76px;height:76px;border-radius:38px;border:2px solid #E3D7C4;background:#fff;color:#4A3A2C;font-size:26px;font-weight:500;cursor:pointer;visibility:' + (k ? 'visible' : 'hidden') }, k); b.addEventListener('click', () => press(k)); $('pad').appendChild(b); });
+$('lockBtn').addEventListener('click', () => { $('settings').classList.add('hide'); $('journal').classList.add('hide'); $('records').classList.add('hide'); go(0, { team: null, drawer: null, folder: null, edit: null }); $('lock').classList.remove('hide'); paintKey(); });
+paintLock(); paintKey();
+paintCal(0); paintCal(1);
+/* ---------- 구글 시트 연결 ---------- */
+const pend = {};   // 시트에 아직 반영 중인 '처리 완료/되돌리기' (그 사이에 목록을 새로 받아도 되돌아가지 않게)
+function applyRows(rows) {
+REQS.length = 0; store.done = {};
+rows.forEach((r) => { const q = { id: r.no, no: r.no, date: r.date, time: r.time, who: r.who, kind: KIND[r.kind] ? r.kind : 'custom', custom: r.custom || '', dept: r.dept, sid: r.sid, email: r.email, memo: r.memo || '' }; REQS.push(q); const d = r.no in pend ? pend[r.no] : r.done; if (d) store.done[q.id] = d; });
+refresh(); if (!$('records').classList.contains('hide')) paintRecords();
+}
+function applyConfig(c) { if (!c) return; if (c.names) store.names = Object.assign({}, store.names, c.names); if (c.tray) store.tray = Object.assign({}, store.tray, c.tray); }
+const auth = (o) => Object.assign({ key: DEVICE, pin: KEY }, o);
+async function unlock(tried) {
+try { const res = await api({ action: 'list', key: DEVICE, pin: tried });
+if (res.ok) { KEY = tried; applyConfig(res.config); applyRows(res.rows || []); paintLock(); $('lock').classList.add('hide'); $('pinInp').blur(); }
+else if (res.error === 'wrong_key') { dropKey(); paintLock('연결 열쇠가 맞지 않습니다. 다시 붙여 넣어 주세요'); }
+else if (res.error === 'no_key_set') paintLock('구글 시트에서 「업무 오피스 → ① 처음 설정」을 먼저 해 주세요');
+else paintLock(res.error === 'locked' ? '여러 번 틀려서 잠시 잠겼습니다. 10분 뒤에 다시 해 주세요' : '비밀번호가 맞지 않습니다');
+} catch (e) { paintLock('구글 시트에 연결하지 못했습니다. 인터넷과 config.js 주소를 확인해 주세요'); }
+}
+async function reload() { if (!API || !KEY || !$('lock').classList.contains('hide') || document.hidden) return; try { const res = await api(auth({ action: 'list' })); if (res.ok) { if (!$('settings').classList.contains('hide')) return; applyConfig(res.config); applyRows(res.rows || []); } } catch (e) {} }
+function syncDone(q, date) { if (!API || !KEY) return; pend[q.no] = date; const mine = date; api(auth({ action: 'done', no: q.no, date })).then((res) => { if (pend[q.no] === mine) delete pend[q.no]; if (!res.ok) reload(); }).catch(() => { if (pend[q.no] === mine) delete pend[q.no]; reload(); }); }
+let cfgTimer = null;
+function pushConfig() { if (!API || !KEY) return; clearTimeout(cfgTimer); cfgTimer = setTimeout(() => { api(auth({ action: 'setConfig', config: { names: store.names, tray: store.tray } })).catch(() => {}); }, 800); }
+if (API) { REQS.length = 0; store.done = {}; setInterval(reload, 30000); }
+refresh();
+tick();
+</script>
+</body>
+</html>

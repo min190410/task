@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>업무 요청함</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#F3F5F7;overflow:hidden}
+body{color:#17212B;font-family:'Noto Sans KR','Noto Sans SC',system-ui,sans-serif}
+input,select,textarea,button{font-family:inherit}
+input:focus,textarea:focus,button:focus-visible{outline:3px solid #8FB0D6;outline-offset:2px}
+@keyframes rb-shrink{from{width:100%}to{width:0}}
+#stage{position:absolute;left:50%;top:0;width:820px;height:1180px;transform-origin:top center}
+#root{width:820px;height:1180px;box-sizing:border-box;padding:44px 40px;display:flex;flex-direction:column;position:relative}
+.lab{font-size:16px;font-weight:700}
+.field{height:54px;box-sizing:border-box;padding:0 14px;border-radius:12px;border:2px solid #CBD3DA;background:#fff;font-size:17px;color:#17212B}
+.pick{min-height:54px;padding:6px 8px;border-radius:12px;font-size:16px;line-height:1.2;font-weight:500;cursor:pointer}
+.col{display:flex;flex-direction:column;gap:8px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage"><div id="root"></div></div>
+<script src="config.js"></script>
+<script>
+/* 업무 요청함 (태블릿 접수 화면)
+   접수 확정을 누르면 구글 시트의 Apps Script로 한 줄을 보낸다.
+   config.js 에 주소가 없으면 '연결 전 예시 모드'로, 저장 없이 화면만 넘어간다. */
+var API = (window.OFFICE_CONFIG && window.OFFICE_CONFIG.API_URL || '').trim();
+var T = {
+ko: {
+center: '학사종합지원센터', title: '업무 요청함',
+intro: '현재 업무가 많아 바로 민원을 처리하기 어렵습니다. \n태블릿으로 민원을 접수해 주시면 순차적으로 처리하고 안내드리겠습니다.',
+who: '민원인', kind: '민원 종류', pickWhoFirst: '민원인을 먼저 선택해 주세요', customPh: '민원 내용을 직접 적어 주세요',
+dept: '학과', choose: '선택', sid: '학번', sidPh: '예: 202112345',
+memo: '요청 내용', optional: '(선택)', memoPh: '추가로 전달할 내용이 있으면 적어 주세요',
+email: '처리 결과를 안내받을 이메일',
+agree: '개인정보 수집·이용에 동의합니다.', agreeDetail: '수집 항목: 학과, 학번, 이메일 · 목적: 민원 접수와 처리 안내 · 보관 기간: 업무 접수 후 6개월',
+err: '민원인, 민원 종류, 학과, 학번, 이메일을 입력하고 개인정보 동의에 체크해 주세요.', errSid: '학번은 숫자 9자리로 입력해 주세요.', submit: '접수하기',
+doneTitle: '접수되었습니다', receiptLabel: '접수번호', doneGuide: '오른쪽에 표시된 층에 서류를 넣어 주세요.', trayLabel: '서류 넣는 곳', here: '여기에 넣어 주세요', bigPre: '', bigSuf: '층', numSize: '1.247em', numTop: '0.071em',
+warn: '서류 미충족 시 민원을 처리하기 어렵습니다.\n제출함에 서류를 넣기 전에 담당자에게 신청서 충족 여부를 꼭 확인해 주세요.', reviewTitle: '접수 내역 확인', edit: '수정하기', confirm: '접수 확정', sending: '접수하는 중입니다', sendFail: '접수를 저장하지 못했습니다. 잠시 뒤 다시 누르거나 담당자에게 말씀해 주세요.', emailShort: '이메일', none: '없음', home: '처음으로', autoBack: '잠시 후 처음 화면으로 돌아갑니다.', demo: '연결 전 예시 모드입니다. 접수 내용이 저장되지 않습니다.',
+whos: { student: '학생', council: '학생회', ta: '학과 조교', other: '기타' },
+kinds: { lang: '외국어 인증', course: '이수구분신청', cpr: '심폐소생술', practicum: '교육실습', exam: '무시험검정원서 제출', custom: '기타 (직접 작성)', budget: '예산 신청', settle: '정산 신청', task: '업무 요청', grad: '졸업', overload: '강의 시수 초과 신청', reissue: '교원자격증 재교부 신청' },
+depts: { kfl: 'KFL학부', eng: '영어교육과', fra: '프랑스어교육과', deu: '독일어교육과', kor: '한국어교육과', chn: '중국어교육과', tc: '교직이수과정생' }
+},
+en: {
+center: 'Academic Affairs Support Center', title: 'Request Box',
+intro: 'We are handling a high volume of work and cannot process requests right away.\nPlease submit your request on this tablet. We will handle it in order and let you know.',
+who: 'I am a', kind: 'Request type', pickWhoFirst: 'Please choose who you are first', customPh: 'Please describe your request',
+dept: 'Department', choose: 'Select', sid: 'Student ID', sidPh: 'e.g. 202112345',
+memo: 'Details', optional: '(optional)', memoPh: 'Anything else we should know',
+email: 'Email for the result',
+agree: 'I agree to the collection and use of my personal information.', agreeDetail: 'Items: department, student ID, email · Purpose: receiving and processing the request · Retention: 6 months after receipt',
+err: 'Please fill in who you are, request type, department, student ID and email, and check the consent box.', errSid: 'Student ID must be 9 digits.', submit: 'Submit',
+doneTitle: 'Your request has been received', receiptLabel: 'Receipt number', doneGuide: 'Please put your documents in the highlighted tray.', trayLabel: 'Where to put your documents', here: 'Put here', bigPre: 'Tray ', bigSuf: '', numSize: '1em', numTop: '0em',
+warn: 'We cannot process a request with incomplete documents.\nBefore putting your documents in the box, please check with the staff that your application is complete.', reviewTitle: 'Review your request', edit: 'Edit', confirm: 'Confirm', sending: 'Submitting', sendFail: 'We could not save your request. Please try again shortly or tell the staff.', emailShort: 'Email', none: 'None', home: 'Back to start', autoBack: 'This screen will return to the start shortly.', demo: 'Demo mode: requests are not saved.',
+whos: { student: 'Student', council: 'Student Council', ta: 'Department Assistant', other: 'Other' },
+kinds: { lang: 'Foreign Language Certification', course: 'Course Classification Request', cpr: 'CPR Training', practicum: 'Teaching Practicum', exam: 'Non-exam Certification Application', custom: 'Other (please specify)', budget: 'Budget Request', settle: 'Expense Settlement', task: 'General Request', grad: 'Graduation', overload: 'Teaching Hours Overload Request', reissue: 'Teaching Certificate Reissue' },
+depts: { kfl: 'Division of KFL', eng: 'English Education', fra: 'French Education', deu: 'German Education', kor: 'Korean Education', chn: 'Chinese Education', tc: 'Teaching Certificate Program Student' }
+},
+zh: {
+center: '学事综合支援中心', title: '业务申请箱',
+intro: '目前业务量较大，无法立即办理。\n请使用此平板电脑提交申请，我们将按顺序处理并通知您。',
+who: '申请人', kind: '申请类型', pickWhoFirst: '请先选择申请人', customPh: '请填写申请内容',
+dept: '学科', choose: '请选择', sid: '学号', sidPh: '例：202112345',
+memo: '申请内容', optional: '（选填）', memoPh: '如有其他需要说明的内容，请填写',
+email: '接收处理结果的邮箱',
+agree: '我同意收集和使用个人信息。', agreeDetail: '收集项目：学科、学号、邮箱 · 目的：受理申请并通知处理结果 · 保存期限：受理后6个月',
+err: '请填写申请人、申请类型、学科、学号和邮箱，并勾选个人信息同意。', errSid: '学号必须为9位数字。', submit: '提交',
+doneTitle: '已受理', receiptLabel: '受理编号', doneGuide: '请将材料放入右侧标出的那一层。', trayLabel: '材料投放处', here: '放这里', bigPre: '第', bigSuf: '层', numSize: '1.247em', numTop: '0.071em',
+warn: '材料不齐全时无法办理。\n将材料放入提交箱之前，请务必向负责人确认申请材料是否齐全。', reviewTitle: '确认申请内容', edit: '修改', confirm: '确认提交', sending: '正在提交', sendFail: '未能保存申请。请稍后重试或告知负责人。', emailShort: '邮箱', none: '无', home: '返回首页', autoBack: '稍后将自动返回首页。', demo: '演示模式：申请内容不会保存。',
+whos: { student: '学生', council: '学生会', ta: '学科助教', other: '其他' },
+kinds: { lang: '外语认证', course: '修读类别申请', cpr: '心肺复苏术', practicum: '教育实习', exam: '免试检定申请书提交', custom: '其他（请填写）', budget: '预算申请', settle: '结算申请', task: '业务请求', grad: '毕业', overload: '授课课时超额申请', reissue: '教师资格证补发申请' },
+depts: { kfl: 'KFL学部', eng: '英语教育系', fra: '法语教育系', deu: '德语教育系', kor: '韩国语教育系', chn: '汉语教育系', tc: '教职课程履修生' }
+}
+};
+var KINDS = { student: ['lang', 'course', 'cpr', 'practicum', 'exam', 'custom'], council: ['budget', 'settle', 'task'], ta: ['budget', 'settle', 'grad', 'overload'], other: ['reissue'] };
+/* 민원 종류별 서류함 번호. 오피스 설정에서 바꾸면 시트에 저장된 값으로 덮어쓴다. */
+var TRAY = { lang: 7, course: 6, cpr: 5, practicum: 4, exam: 4, budget: 3, settle: 3, overload: 2, grad: 2, task: 1, custom: 1, reissue: 1 };
+function empty() { return { who: null, kind: null, custom: '', dept: '', sid: '', memo: '', email: '', agreed: false, err: false, review: false, deptOpen: false, done: false, sending: false, sendErr: false }; }
+var S = Object.assign(empty(), { lang: 'ko', receipt: '', count: 0, tray: 1 });
+var timer = null;
+var root = document.getElementById('root');
+
+function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function paint(on) { return on ? 'background:#002D56;color:#FFFFFF;border:2px solid #002D56' : 'background:#FFFFFF;color:#17212B;border:2px solid #CBD3DA'; }
+function set(patch) { Object.assign(S, patch); render(); }
+function reset() { clearTimeout(timer); Object.assign(S, empty(), { lang: 'ko' }); render(); }
+
+function render() {
+var t = T[S.lang], h = '';
+if (!S.done) {
+h += '<div style="display:flex;flex-direction:column;gap:18px;flex-grow:1">';
+h += '<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;align-items:center;justify-content:space-between;gap:16px"><div style="font-size:15px;font-weight:500;color:#002D56;letter-spacing:0.02em">' + esc(t.center) + '</div><div style="display:flex;gap:6px">';
+[['ko', '한국어'], ['en', 'English'], ['zh', '中文']].forEach(function (l) { h += '<button type="button" data-act="lang" data-v="' + l[0] + '" aria-pressed="' + (S.lang === l[0]) + '" style="min-height:44px;padding:0 14px;border-radius:22px;font-size:15px;font-weight:500;cursor:pointer;' + paint(S.lang === l[0]) + '">' + l[1] + '</button>'; });
+h += '</div></div><h1 style="margin:0;font-size:40px;line-height:1.25;font-weight:700">' + esc(t.title) + '</h1><p style="margin:0;font-size:17px;line-height:1.5;color:#55616D;white-space:pre-line">' + esc(t.intro) + '</p></div>';
+h += '<div class="col"><div class="lab">' + esc(t.who) + '</div><div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px">';
+['student', 'council', 'ta', 'other'].forEach(function (id) { h += '<button type="button" class="pick" data-act="who" data-v="' + id + '" aria-pressed="' + (S.who === id) + '" style="' + paint(S.who === id) + '">' + esc(t.whos[id]) + '</button>'; });
+h += '</div></div>';
+h += '<div class="col"><div class="lab">' + esc(t.kind) + '</div>';
+if (!S.who) h += '<div style="min-height:54px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;border-radius:12px;border:2px dashed #CBD3DA;font-size:16px;color:#55616D">' + esc(t.pickWhoFirst) + '</div>';
+else { var ks = KINDS[S.who]; h += '<div style="display:grid;grid-template-columns:repeat(' + (ks.length > 4 ? 3 : 2) + ',minmax(0,1fr));gap:10px">'; ks.forEach(function (id) { h += '<button type="button" class="pick" data-act="kind" data-v="' + id + '" aria-pressed="' + (S.kind === id) + '" style="padding:6px 10px;' + paint(S.kind === id) + '">' + esc(t.kinds[id]) + '</button>'; }); h += '</div>'; }
+if (S.kind === 'custom') h += '<input class="field" type="text" autocomplete="off" data-f="custom" maxlength="200" aria-label="' + esc(t.customPh) + '" placeholder="' + esc(t.customPh) + '" value="' + esc(S.custom) + '">';
+h += '</div>';
+h += '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><div class="col" style="position:relative"><div class="lab" id="deptLabel">' + esc(t.dept) + '</div>';
+h += '<button type="button" class="field" data-act="deptToggle" aria-haspopup="listbox" aria-expanded="' + S.deptOpen + '" aria-labelledby="deptLabel" style="color:' + (S.dept ? '#17212B' : '#55616D') + ';display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;text-align:left"><span>' + esc(t.depts[S.dept] || t.choose) + '</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none"><path d="M4 7l5 5 5-5" stroke="#55616D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button>';
+if (S.deptOpen) { h += '<div role="listbox" aria-labelledby="deptLabel" style="position:absolute;left:0;right:0;top:92px;z-index:5;box-sizing:border-box;padding:6px;border-radius:12px;border:2px solid #CBD3DA;background:#fff;box-shadow:0 12px 28px rgba(23,33,43,0.18);display:flex;flex-direction:column;gap:2px">'; ['kfl', 'eng', 'fra', 'deu', 'kor', 'chn'].concat(S.kind === 'practicum' ? ['tc'] : []).forEach(function (id) { h += '<button type="button" role="option" data-act="dept" data-v="' + id + '" aria-selected="' + (S.dept === id) + '" style="min-height:48px;padding:0 12px;border:none;border-radius:8px;font-size:17px;font-weight:500;text-align:left;cursor:pointer;background:' + (S.dept === id ? '#002D56' : '#fff') + ';color:' + (S.dept === id ? '#fff' : '#17212B') + '">' + esc(t.depts[id]) + '</button>'; }); h += '</div>'; }
+h += '</div><div class="col"><label class="lab" for="sid">' + esc(t.sid) + '</label><input id="sid" class="field" type="text" inputmode="numeric" maxlength="9" autocomplete="off" data-f="sid" placeholder="' + esc(t.sidPh) + '" value="' + esc(S.sid) + '"></div></div>';
+h += '<div class="col"><label class="lab" for="memo">' + esc(t.memo) + ' <span style="font-weight:400;color:#55616D">' + esc(t.optional) + '</span></label><textarea id="memo" data-f="memo" maxlength="500" placeholder="' + esc(t.memoPh) + '" style="height:68px;box-sizing:border-box;padding:10px 14px;border-radius:12px;border:2px solid #CBD3DA;background:#fff;font-size:17px;line-height:1.4;color:#17212B;resize:none">' + esc(S.memo) + '</textarea></div>';
+h += '<div class="col"><label class="lab" for="email">' + esc(t.email) + '</label><input id="email" class="field" type="email" inputmode="email" autocomplete="off" maxlength="120" data-f="email" placeholder="name@hufs.ac.kr" value="' + esc(S.email) + '"></div>';
+h += '<label style="display:flex;align-items:flex-start;gap:12px;min-height:48px;font-size:15px;line-height:1.45;color:#55616D;cursor:pointer"><input type="checkbox" data-act="agree"' + (S.agreed ? ' checked' : '') + ' style="width:26px;height:26px;margin:2px 0 0 0;flex-shrink:0;accent-color:#002D56"><span><strong style="color:#17212B">' + esc(t.agree) + '</strong> ' + esc(t.agreeDetail) + '</span></label>';
+h += '<div style="margin-top:auto;display:flex;flex-direction:column;gap:8px"><div id="err" role="alert" style="font-size:16px;font-weight:500;color:#A32B1B">' + (S.err ? esc(S.err === 'sid' ? t.errSid : t.err) : '') + '</div>';
+if (!API) h += '<div style="font-size:14px;color:#55616D">' + esc(t.demo) + '</div>';
+h += '<button type="button" data-act="submit" style="height:64px;border:none;border-radius:14px;background:#002D56;color:#fff;font-size:20px;font-weight:700;cursor:pointer">' + esc(t.submit) + '</button></div></div>';
+} else {
+var max = 7; Object.keys(TRAY).forEach(function (k) { if (TRAY[k] > max) max = TRAY[k]; });
+var rh = max > 7 ? 62 : 72;
+h += '<div style="flex-grow:1;display:flex;flex-direction:column;gap:36px"><div style="display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px"><div style="font-size:15px;font-weight:500;color:#002D56;letter-spacing:0.02em">' + esc(t.center) + '</div><div style="font-size:15px;color:#55616D">' + esc(t.receiptLabel) + ' <strong style="color:#17212B">' + esc(S.receipt) + '</strong></div></div>';
+h += '<div style="display:flex;align-items:center;gap:14px;margin-top:48px"><svg aria-hidden="true" width="44" height="44" viewBox="0 0 44 44" fill="none"><circle cx="22" cy="22" r="22" fill="#002D56"></circle><path d="M13 22.5l6 6 12-13" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"></path></svg><h1 style="margin:0;font-size:36px;line-height:1.25;font-weight:700">' + esc(t.doneTitle) + '</h1></div>';
+h += '<div style="flex-grow:1;display:flex;align-items:center;gap:40px"><div style="flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:12px"><div style="font-size:18px;font-weight:500;color:#55616D">' + esc(t.trayLabel) + '</div><div style="font-size:127px;line-height:1;font-weight:700;color:#002D56;white-space:nowrap"><span>' + esc(t.bigPre) + '</span><span style="font-size:' + t.numSize + ';position:relative;top:' + t.numTop + '">' + S.tray + '</span><span>' + esc(t.bigSuf) + '</span></div><p style="margin:0;font-size:20px;line-height:1.6;color:#55616D">' + esc(t.doneGuide) + '</p></div>';
+h += '<div aria-hidden="true" style="width:300px;flex-shrink:0;display:flex;flex-direction:column;gap:8px">';
+for (var n = max; n >= 1; n--) { var on = n === S.tray; h += '<div style="height:' + rh + 'px;box-sizing:border-box;padding:0 20px;border-radius:10px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:24px;font-weight:700;background:' + (on ? '#002D56' : '#fff') + ';color:' + (on ? '#fff' : '#6B7680') + ';border:2px solid ' + (on ? '#002D56' : '#CBD3DA') + '"><span>' + n + '</span><span style="font-size:16px;font-weight:500">' + (on ? esc(t.here) : '') + '</span></div>'; }
+h += '</div></div>';
+h += '<div style="display:flex;flex-direction:column;gap:14px"><div style="height:6px;border-radius:3px;background:#DCE2E7;overflow:hidden"><div style="height:6px;background:#002D56;animation:rb-shrink 20s linear forwards"></div></div><button type="button" data-act="home" style="height:64px;border-radius:14px;border:2px solid #002D56;background:#fff;color:#002D56;font-size:20px;font-weight:700;cursor:pointer">' + esc(t.home) + '</button><div style="font-size:15px;color:#55616D;text-align:center">' + esc(t.autoBack) + '</div></div></div>';
+}
+if (S.review) {
+var rows = [[t.who, t.whos[S.who]], [t.kind, S.kind === 'custom' ? S.custom : t.kinds[S.kind]], [t.dept, t.depts[S.dept]], [t.sid, S.sid], [t.emailShort, S.email], [t.memo, S.memo.trim() || t.none]];
+h += '<div style="position:absolute;left:0;top:0;width:820px;height:1180px;box-sizing:border-box;padding:40px;background:rgba(23,33,43,0.55);display:flex;align-items:center;justify-content:center"><div role="dialog" aria-modal="true" aria-labelledby="rvTitle" style="width:640px;max-width:100%;box-sizing:border-box;padding:32px;border-radius:20px;background:#fff;display:flex;flex-direction:column;gap:20px"><h2 id="rvTitle" style="margin:0;font-size:26px;font-weight:700">' + esc(t.reviewTitle) + '</h2><div style="display:flex;flex-direction:column">';
+rows.forEach(function (r) { h += '<div style="display:flex;gap:16px;padding:12px 0;border-bottom:1px solid #E3E8EC;font-size:17px;line-height:1.45"><div style="width:150px;flex-shrink:0;color:#55616D">' + esc(r[0]) + '</div><div style="flex-grow:1;min-width:0;font-weight:500;overflow-wrap:anywhere">' + esc(r[1]) + '</div></div>'; });
+h += '</div><div style="box-sizing:border-box;padding:16px 20px;border-radius:14px;background:#FFF4D6;border:2px solid #E0B84A;color:#4A3200;font-size:17px;line-height:1.55;font-weight:500;white-space:pre-line">' + esc(t.warn) + '</div>';
+if (S.sendErr) h += '<div role="alert" style="font-size:16px;font-weight:500;color:#A32B1B">' + esc(t.sendFail) + '</div>';
+h += '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><button type="button" data-act="cancel"' + (S.sending ? ' disabled' : '') + ' style="height:60px;border-radius:14px;border:2px solid #002D56;background:#fff;color:#002D56;font-size:18px;font-weight:700;cursor:pointer">' + esc(t.edit) + '</button><button type="button" data-act="confirm"' + (S.sending ? ' disabled' : '') + ' style="height:60px;border:none;border-radius:14px;background:#002D56;color:#fff;font-size:18px;font-weight:700;cursor:pointer;opacity:' + (S.sending ? 0.6 : 1) + '">' + esc(S.sending ? t.sending : t.confirm) + '</button></div></div></div>';
+}
+root.innerHTML = h;
+}
+
+function submit() {
+var ok = S.who && S.kind && (S.kind !== 'custom' || S.custom.trim()) && S.dept && S.sid && S.email.indexOf('@') > 0 && S.agreed;
+if (!ok) return set({ err: 'all', deptOpen: false });
+if (!/^\d{9}$/.test(S.sid)) return set({ err: 'sid', deptOpen: false });
+set({ review: true, err: false, deptOpen: false, sendErr: false });
+}
+function finish(no) {
+set({ done: true, review: false, sending: false, tray: TRAY[S.kind] || 1, receipt: no });
+clearTimeout(timer); timer = setTimeout(reset, 20000);
+}
+function confirmSend() {
+if (S.sending) return;
+var d = new Date(), two = function (n) { return String(n).padStart(2, '0'); };
+if (!API) { S.count += 1; return finish(two(d.getFullYear() % 100) + two(d.getMonth() + 1) + two(d.getDate()) + '-' + two(S.count)); }
+set({ sending: true, sendErr: false });
+var ko = T.ko;
+/* 시트에는 어떤 언어로 접수하든 한국어 이름으로 적는다 */
+var body = { action: 'submit', who: ko.whos[S.who], kind: S.kind, kindLabel: ko.kinds[S.kind], custom: S.kind === 'custom' ? S.custom.trim() : '', dept: ko.depts[S.dept], sid: S.sid, email: S.email.trim(), memo: S.memo.trim(), lang: S.lang };
+fetch(API, { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); }).then(function (res) { if (res && res.ok) finish(res.no); else set({ sending: false, sendErr: true }); }).catch(function () { set({ sending: false, sendErr: true }); });
+}
+
+root.addEventListener('click', function (e) {
+var b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+var a = b.getAttribute('data-act'), v = b.getAttribute('data-v');
+if (a === 'lang') set({ lang: v });
+else if (a === 'who') set({ who: v, kind: KINDS[v].length === 1 ? KINDS[v][0] : null, custom: '', dept: S.dept === 'tc' ? '' : S.dept, err: false, deptOpen: false });
+else if (a === 'kind') set({ kind: v, dept: v !== 'practicum' && S.dept === 'tc' ? '' : S.dept, err: false, deptOpen: false });
+else if (a === 'deptToggle') set({ deptOpen: !S.deptOpen });
+else if (a === 'dept') set({ dept: v, deptOpen: false, err: false });
+else if (a === 'agree') { S.agreed = b.checked; clearErr(); }
+else if (a === 'submit') submit();
+else if (a === 'cancel') set({ review: false, sendErr: false });
+else if (a === 'confirm') confirmSend();
+else if (a === 'home') reset();
+});
+/* 글자를 치는 동안에는 화면을 다시 그리지 않는다 (입력 칸의 커서가 튀지 않게) */
+root.addEventListener('input', function (e) {
+var f = e.target.getAttribute && e.target.getAttribute('data-f'); if (!f) return;
+if (f === 'sid') { var d = e.target.value.replace(/\D/g, '').slice(0, 9); if (d !== e.target.value) e.target.value = d; S.sid = d; }
+else S[f] = e.target.value;
+clearErr();
+});
+function clearErr() { if (S.err) { S.err = false; var el = document.getElementById('err'); if (el) el.textContent = ''; } }
+
+/* 화면 크기에 맞춰 통째로 줄이거나 키운다 */
+function fit() { var k = Math.min(window.innerWidth / 820, window.innerHeight / 1180); document.getElementById('stage').style.transform = 'translateX(-50%) scale(' + k + ')'; }
+window.addEventListener('resize', fit); fit();
+render();
+/* 오피스 설정에서 바꾼 서류함 번호를 가져온다 */
+if (API) fetch(API, { method: 'POST', body: JSON.stringify({ action: 'config' }) }).then(function (r) { return r.json(); }).then(function (res) { if (res && res.ok && res.config && res.config.tray) Object.keys(res.config.tray).forEach(function (k) { var n = Number(res.config.tray[k]); if (TRAY[k] && n >= 1 && n <= 8) TRAY[k] = n; }); }).catch(function () {});
+</script>
+</body>
+</html>
