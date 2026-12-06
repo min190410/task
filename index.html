@@ -612,7 +612,7 @@ scene.add(sun); scene.add(sun.target);
 const fill = new THREE.DirectionalLight(0xffffff, 0.12); fill.position.set(-2, 3, 4); scene.add(fill);
 
 /* ---------- 카메라와 움직임 ---------- */
-const EYE = 1.38, SEAT = { x: 0, z: 1.6 }, HFOV = 84, SHIFT = 0.15;
+const EYE = 1.38, SEAT = { x: 0, z: 1.6 }, HFOV = 87, SHIFT = 0.15;
 const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.05, 40); camera.rotation.order = 'YXZ';
 const cam = { x: SEAT.x, z: SEAT.z, yaw: 0, tx: SEAT.x, tz: SEAT.z, tyaw: 0 };
 function target() { const t = TEAMS.find((v) => v.id === ui.team); return t ? { x: t.x * 0.85, z: -0.25 } : SEAT; }
