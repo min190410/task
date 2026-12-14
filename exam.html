@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<title>무시험검정 서류 접수</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* 구형 아이패드(iOS 10~12 사파리)에서도 깨지지 않도록 flex의 gap, grid, accent-color 같은 최신 기능은 쓰지 않는다 */
+html,body{margin:0;height:100%;background:#F3F5F7;overflow:hidden;-webkit-text-size-adjust:100%}
+body{color:#17212B;font-family:'Noto Sans KR','Apple SD Gothic Neo',sans-serif;-webkit-tap-highlight-color:rgba(0,0,0,0)}
+input,button{font-family:inherit;-webkit-appearance:none;margin:0}
+button{cursor:pointer}
+input:focus{outline:3px solid #8FB0D6;outline-offset:2px}
+@-webkit-keyframes shrink{from{width:100%}to{width:0}}
+@keyframes shrink{from{width:100%}to{width:0}}
+#stage{position:absolute;left:50%;top:0;width:768px;height:1024px;-webkit-transform-origin:top center;transform-origin:top center}
+#root{width:768px;height:1024px;box-sizing:border-box;padding:40px 36px 36px;display:-webkit-box;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;position:relative}
+.row{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}
+.lab{font-size:16px;font-weight:700;margin-bottom:8px}
+.field{width:100%;height:56px;box-sizing:border-box;padding:0 14px;border-radius:12px;border:2px solid #CBD3DA;background:#fff;font-size:18px;color:#17212B}
+.grow{-webkit-box-flex:1;-webkit-flex:1 1 0%;flex:1 1 0%;min-width:0}
+.btn{height:64px;width:100%;border-radius:14px;font-size:20px;font-weight:700}
+.navy{border:none;background:#002D56;color:#fff}
+.line{border:2px solid #002D56;background:#fff;color:#002D56}
+/* 경고 문구: 글자에 딱 맞는 형광펜, 남색 바탕·흰 글씨 ↔ 화면 배경색 바탕·남색 글씨로 깜빡임 */
+.neon{background:#002D56;color:#fff;padding:1px 3px;font-size:20px;line-height:1.6;font-weight:700;-webkit-animation:blink 2.4s ease-in-out infinite;animation:blink 2.4s ease-in-out infinite}
+@-webkit-keyframes blink{0%,38%{background:#002D56;color:#fff}50%,88%{background:#F3F5F7;color:#002D56}100%{background:#002D56;color:#fff}}
+@keyframes blink{0%,38%{background:#002D56;color:#fff}50%,88%{background:#F3F5F7;color:#002D56}100%{background:#002D56;color:#fff}}
+</style>
+</head>
+<body>
+<div id="stage"><div id="root"></div></div>
+<script src="exam-config.js"></script>
+<script>
+/* 무시험검정 서류 접수 (태블릿 접수 화면, 구형 아이패드 세로 768×1024 기준)
+   서류 3종을 모두 냈다고 표시해야 접수할 수 있다. 서류의 내용은 받지 않는다.
+   exam-config.js 에 주소가 없으면 '연결 전 예시 모드'로, 저장 없이 화면만 넘어간다. */
+var CFG = window.EXAM_CONFIG || {};
+var API = String(CFG.API_URL || '').replace(/^\s+|\s+$/g, '');
+var TRAY = Number(CFG.TRAY) || 0, TRAY_MAX = Math.max(Number(CFG.TRAY_MAX) || 7, TRAY);
+var IDLE_MS = 120000;   // 쓰다 만 내용은 2분 동안 손대지 않으면 지운다
+var DEPTS = ['영미문학·문화학과', '영어통번역학과', 'ELLT학과', '독일어과', '스페인어과', 'FATI전공', '프랑스·EU전공', '베트남어과', '영어교육과', '프랑스어교육과', '독일어교육과', '한국어교육과', '중국어교육과', '외국어교육학부(프랑스어교육전공)', '외국어교육학부(독일어교육전공)', '외국어교육학부(중국어교육전공)', '중국언어문화전공', '중국외교통상전공', '일본언어문화전공', '융합일본지역전공'];
+var DOCS = [
+  { id: 'app', name: '교원자격 무시험검정원서', sub: '' },
+  { id: 'consent', name: '성범죄 경력 조회 동의서', sub: '' },
+  { id: 'drug', name: '마약류 중독 여부 확인 서류', sub: '마약·대마·향정신성의약품 중독 여부 진단서 또는 검사 결과 통보서' }
+];
+var ERR = {
+  all: '학과, 학번, 이름을 입력하고 서류 3종과 개인정보 동의에 모두 체크해 주세요.',
+  sid: '학번은 숫자 9자리로 입력해 주세요.',
+  docs: '서류 3종을 모두 갖춰야 접수할 수 있습니다. 빠진 서류를 준비한 뒤 다시 접수해 주세요.'
+};
+function extend(a, b) { for (var k in b) if (b.hasOwnProperty(k)) a[k] = b[k]; return a; }
+function empty() { return { app: false, consent: false, drug: false, dept: '', sid: '', name: '', agreed: false, err: '', review: false, deptOpen: false, done: false, sending: false, sendErr: false }; }
+var S = extend(empty(), { receipt: '', count: 0 });
+var timer = null, idle = null;
+var root = document.getElementById('root');
+
+function esc(v) { return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function two(n) { return (n < 10 ? '0' : '') + n; }
+function set(p) { extend(S, p); render(); }
+function reset() { clearTimeout(timer); clearTimeout(idle); S = extend(empty(), { receipt: '', count: S.count }); render(); }
+function touched() { clearTimeout(idle); if (!S.done) idle = setTimeout(function () { if (!S.sending) reset(); }, IDLE_MS); }
+function box(on) { return '<span style="width:34px;height:34px;-webkit-flex-shrink:0;flex-shrink:0;box-sizing:border-box;border-radius:9px;margin-right:18px;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;background:#fff;border:2px solid ' + (on ? '#fff' : '#CBD3DA') + '">' + (on ? '<svg width="22" height="22" viewBox="0 0 22 22" fill="none"><path d="M4.5 11.5l4.5 4.5 8.5-9.5" stroke="#002D56" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>' : '') + '</span>'; }
+function allDocs() { return S.app && S.consent && S.drug; }
+
+function render() {
+var h = '';
+if (!S.done) {
+  h += '<div style="font-size:15px;font-weight:500;color:#002D56">학사종합지원센터</div>';
+  h += '<h1 style="margin:6px 0 0;font-size:38px;line-height:1.25;font-weight:700">무시험검정 서류 접수</h1>';
+  h += '<p style="margin:14px 0 0;white-space:nowrap"><span class="neon">아래 서류 3종을 모두 한 번에 제출해야 접수 가능합니다.</span></p>';
+  /* 학과 · 학번 */
+  h += '<div style="margin-top:30px"><div class="lab">학과</div><button type="button" class="field row" data-act="deptOpen" style="-webkit-justify-content:space-between;justify-content:space-between;text-align:left;color:' + (S.dept ? '#17212B' : '#55616D') + ';font-size:' + (S.dept.length > 12 ? 16 : 18) + 'px"><span>' + esc(S.dept || '선택') + '</span><svg width="18" height="18" viewBox="0 0 18 18" fill="none" style="-webkit-flex-shrink:0;flex-shrink:0;margin-left:8px"><path d="M4 7l5 5 5-5" stroke="#55616D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></button></div>';
+  h += '<div class="row" style="margin-top:18px">';
+  h += '<div class="grow" style="margin-right:12px"><div class="lab">학번</div><input id="sid" class="field" type="tel" pattern="[0-9]*" inputmode="numeric" maxlength="9" autocomplete="off" data-f="sid" placeholder="예: 202112345" value="' + esc(S.sid) + '"></div>';
+  h += '<div class="grow"><div class="lab">이름</div><input id="name" class="field" type="text" maxlength="20" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-f="name" placeholder="예: 홍길동" value="' + esc(S.name) + '"></div>';
+  h += '</div>';
+  /* 제출 서류 */
+  h += '<div style="margin-top:30px"><div class="lab">제출 서류</div>';
+  for (var i = 0; i < DOCS.length; i++) {
+    var d = DOCS[i], on = S[d.id];
+    h += '<button type="button" class="row" data-act="doc" data-v="' + d.id + '" style="width:100%;min-height:88px;box-sizing:border-box;margin-top:' + (i ? 12 : 0) + 'px;padding:14px 20px;border-radius:14px;text-align:left;background:' + (on ? '#002D56' : '#fff') + ';color:' + (on ? '#fff' : '#17212B') + ';border:2px solid ' + (on ? '#002D56' : '#CBD3DA') + '">' + box(on);
+    h += '<span class="grow"><span style="display:block;font-size:21px;line-height:1.3;font-weight:700">' + esc(d.name) + '</span>' + (d.sub ? '<span style="display:block;margin-top:4px;font-size:15px;line-height:1.4;color:' + (on ? '#D5E0EC' : '#55616D') + '">' + esc(d.sub) + '</span>' : '') + '</span></button>';
+  }
+  h += '</div>';
+  /* 동의 */
+  h += '<button type="button" class="row" data-act="agree" style="margin-top:26px;padding:0;border:none;background:none;text-align:left;-webkit-align-items:flex-start;align-items:flex-start"><span style="width:28px;height:28px;-webkit-flex-shrink:0;flex-shrink:0;box-sizing:border-box;margin:1px 12px 0 0;border-radius:6px;display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center;background:' + (S.agreed ? '#002D56' : '#fff') + ';border:2px solid ' + (S.agreed ? '#002D56' : '#9AA5AF') + '">' + (S.agreed ? '<svg width="18" height="18" viewBox="0 0 22 22" fill="none"><path d="M4.5 11.5l4.5 4.5 8.5-9.5" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>' : '') + '</span><span style="font-size:15px;line-height:1.5;color:#55616D"><strong style="color:#17212B">개인정보 수집·이용에 동의합니다.</strong> 수집 항목: 학과, 학번, 이름 · 목적: 교원자격 무시험검정 서류 접수 확인 · 보유 기간: 2027년 2월 학위수여식 후 파기</span></button>';
+  /* 아래쪽 */
+  h += '<div style="margin-top:auto;padding-top:16px"><div id="err" role="alert" style="min-height:24px;margin-bottom:8px;font-size:16px;line-height:1.45;font-weight:500;color:#A32B1B">' + esc(ERR[S.err] || '') + '</div>';
+  if (!API) h += '<div style="margin-bottom:8px;font-size:14px;color:#55616D">연결 전 예시 모드입니다. 접수 내용이 저장되지 않습니다.</div>';
+  h += '<button type="button" class="btn navy" data-act="submit">접수하기</button></div>';
+} else {
+  var rh = TRAY_MAX > 7 ? 58 : 66;
+  h += '<div class="row" style="-webkit-justify-content:space-between;justify-content:space-between;min-height:44px"><div style="font-size:15px;font-weight:500;color:#002D56">학사종합지원센터</div><div style="font-size:15px;color:#55616D">접수번호 <strong style="color:#17212B">' + esc(S.receipt) + '</strong></div></div>';
+  h += '<div class="row" style="margin-top:36px"><svg width="44" height="44" viewBox="0 0 44 44" fill="none" style="margin-right:14px"><circle cx="22" cy="22" r="22" fill="#002D56"></circle><path d="M13 22.5l6 6 12-13" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"></path></svg><h1 style="margin:0;font-size:36px;font-weight:700">접수되었습니다</h1></div>';
+  if (TRAY) {
+    h += '<div class="row grow" style="-webkit-box-flex:1;-webkit-flex:1 1 auto;flex:1 1 auto"><div class="grow" style="margin-right:36px"><div style="font-size:18px;font-weight:500;color:#55616D">서류 넣는 곳</div><div style="margin-top:8px;font-size:120px;line-height:1;font-weight:700;color:#002D56;white-space:nowrap">' + TRAY + '층</div><p style="margin:14px 0 0;font-size:20px;line-height:1.6;color:#55616D">오른쪽에 표시된 층에<br>서류를 넣어 주세요.</p></div><div style="width:280px">';
+    for (var n = TRAY_MAX; n >= 1; n--) { var o = n === TRAY; h += '<div class="row" style="height:' + rh + 'px;box-sizing:border-box;margin-top:' + (n === TRAY_MAX ? 0 : 8) + 'px;padding:0 20px;border-radius:10px;-webkit-justify-content:space-between;justify-content:space-between;font-size:24px;font-weight:700;background:' + (o ? '#002D56' : '#fff') + ';color:' + (o ? '#fff' : '#6B7680') + ';border:2px solid ' + (o ? '#002D56' : '#CBD3DA') + '"><span>' + n + '</span><span style="font-size:16px;font-weight:500">' + (o ? '여기에 넣어 주세요' : '') + '</span></div>'; }
+    h += '</div></div>';
+  } else {
+    h += '<div style="-webkit-box-flex:1;-webkit-flex:1 1 auto;flex:1 1 auto;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-justify-content:center;justify-content:center"><p style="margin:0;font-size:44px;line-height:1.45;font-weight:700;color:#002D56">서류를 창구 담당자에게<br>제출해 주세요.</p></div>';
+  }
+  h += '<div style="height:6px;border-radius:3px;background:#DCE2E7;overflow:hidden"><div style="height:6px;background:#002D56;-webkit-animation:shrink 20s linear forwards;animation:shrink 20s linear forwards"></div></div><button type="button" class="btn line" data-act="home" style="margin-top:14px">처음으로</button><div style="margin-top:12px;font-size:15px;color:#55616D;text-align:center">잠시 후 처음 화면으로 돌아갑니다.</div>';
+}
+/* 학과 고르기 창 */
+if (S.deptOpen) {
+  h += '<div data-act="deptClose" style="position:absolute;left:0;top:0;width:768px;height:1024px;box-sizing:border-box;padding:36px;background:rgba(23,33,43,0.55);display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center"><div data-act="stay" style="width:100%;box-sizing:border-box;padding:28px;border-radius:20px;background:#fff"><div class="row" style="-webkit-justify-content:space-between;justify-content:space-between;margin-bottom:18px"><h2 style="margin:0;font-size:26px;font-weight:700">학과 선택</h2><button type="button" data-act="deptClose" style="height:44px;padding:0 16px;border-radius:22px;border:2px solid #CBD3DA;background:#fff;font-size:16px;font-weight:500;color:#17212B">닫기</button></div><div style="display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;margin:-5px">';
+  for (var j = 0; j < DEPTS.length; j++) { var sel = S.dept === DEPTS[j]; h += '<div style="width:50%;box-sizing:border-box;padding:5px"><button type="button" data-act="dept" data-v="' + j + '" style="width:100%;min-height:58px;box-sizing:border-box;padding:6px 14px;border-radius:12px;text-align:left;font-size:' + (DEPTS[j].length > 12 ? 16 : 18) + 'px;line-height:1.3;font-weight:500;background:' + (sel ? '#002D56' : '#fff') + ';color:' + (sel ? '#fff' : '#17212B') + ';border:2px solid ' + (sel ? '#002D56' : '#CBD3DA') + '">' + esc(DEPTS[j]) + '</button></div>'; }
+  h += '</div></div></div>';
+}
+/* 접수 내역 확인 창 */
+if (S.review) {
+  var rows = [['학과', S.dept], ['학번', S.sid], ['이름', S.name], ['제출 서류', DOCS[0].name + '\n' + DOCS[1].name + '\n' + DOCS[2].name]];
+  h += '<div style="position:absolute;left:0;top:0;width:768px;height:1024px;box-sizing:border-box;padding:40px;background:rgba(23,33,43,0.55);display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;-webkit-justify-content:center;justify-content:center"><div style="width:620px;box-sizing:border-box;padding:32px;border-radius:20px;background:#fff"><h2 style="margin:0 0 8px;font-size:26px;font-weight:700">접수 내역 확인</h2>';
+  for (var r = 0; r < rows.length; r++) h += '<div class="row" style="-webkit-align-items:flex-start;align-items:flex-start;padding:12px 0;border-bottom:1px solid #E3E8EC;font-size:17px;line-height:1.55"><div style="width:110px;-webkit-flex-shrink:0;flex-shrink:0;color:#55616D">' + rows[r][0] + '</div><div class="grow" style="font-weight:500;white-space:pre-line;word-break:keep-all">' + esc(rows[r][1]) + '</div></div>';
+  h += '<div style="margin-top:20px;box-sizing:border-box;padding:16px 20px;border-radius:14px;background:#FFF4D6;border:2px solid #E0B84A;color:#4A3200;font-size:17px;line-height:1.55;font-weight:500">서류가 빠지거나 서명이 없으면 접수를 처리하기 어렵습니다.<br>서류를 내기 전에 작성 내용과 서명을 한 번 더 확인해 주세요.</div>';
+  if (S.sendErr) h += '<div role="alert" style="margin-top:14px;font-size:16px;font-weight:500;color:#A32B1B">접수를 저장하지 못했습니다. 잠시 뒤 다시 누르거나 담당자에게 말씀해 주세요.</div>';
+  h += '<div class="row" style="margin-top:20px"><button type="button" class="btn line grow" data-act="cancel" style="height:60px;font-size:18px;margin-right:12px"' + (S.sending ? ' disabled' : '') + '>수정하기</button><button type="button" class="btn navy grow" data-act="confirm" style="height:60px;font-size:18px;opacity:' + (S.sending ? 0.6 : 1) + '"' + (S.sending ? ' disabled' : '') + '>' + (S.sending ? '접수하는 중입니다' : '접수 확정') + '</button></div></div></div>';
+}
+root.innerHTML = h;
+}
+
+function submit() {
+  S.name = S.name.replace(/^\s+|\s+$/g, '');
+  if (!S.dept || !S.sid || !S.name || !S.agreed || !(S.app || S.consent || S.drug)) return set({ err: 'all' });
+  if (!allDocs()) return set({ err: 'docs' });
+  if (!/^\d{9}$/.test(S.sid)) return set({ err: 'sid' });
+  set({ review: true, err: '', sendErr: false });
+}
+function finish(no) {
+  clearTimeout(idle);
+  set({ done: true, review: false, sending: false, receipt: no });
+  clearTimeout(timer); timer = setTimeout(reset, 20000);
+}
+function confirmSend() {
+  if (S.sending) return;
+  if (!API) { var d = new Date(); S.count += 1; return finish(two(d.getFullYear() % 100) + two(d.getMonth() + 1) + two(d.getDate()) + '-' + two(S.count)); }
+  set({ sending: true, sendErr: false });
+  /* 구형 아이패드에서도 되도록 fetch 대신 XMLHttpRequest를 쓴다 */
+  var x = new XMLHttpRequest();
+  x.open('POST', API, true);
+  x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+  x.timeout = 20000;
+  x.onload = function () { var res = null; try { res = JSON.parse(x.responseText); } catch (e) {} if (res && res.ok) finish(res.no); else set({ sending: false, sendErr: true }); };
+  x.onerror = x.ontimeout = function () { set({ sending: false, sendErr: true }); };
+  x.send(JSON.stringify({ action: 'submit', dept: S.dept, sid: S.sid, name: S.name, app: S.app, consent: S.consent, drug: S.drug }));
+}
+
+function actOf(el) { while (el && el !== root) { if (el.getAttribute && el.getAttribute('data-act')) return el; el = el.parentNode; } return null; }
+root.addEventListener('click', function (e) {
+  touched();
+  var b = actOf(e.target); if (!b || b.disabled) return;
+  var a = b.getAttribute('data-act'), v = b.getAttribute('data-v');
+  if (a === 'stay') return;
+  if (a === 'doc') { var p = { err: '' }; p[v] = !S[v]; set(p); }
+  else if (a === 'deptOpen') set({ deptOpen: true });
+  else if (a === 'deptClose') set({ deptOpen: false });
+  else if (a === 'dept') set({ dept: DEPTS[Number(v)], deptOpen: false, err: '' });
+  else if (a === 'agree') set({ agreed: !S.agreed, err: '' });
+  else if (a === 'submit') submit();
+  else if (a === 'cancel') set({ review: false, sendErr: false });
+  else if (a === 'confirm') confirmSend();
+  else if (a === 'home') reset();
+});
+/* 글자를 치는 동안에는 화면을 다시 그리지 않는다 (입력 칸의 커서가 튀지 않게) */
+root.addEventListener('input', function (e) {
+  touched();
+  var f = e.target.getAttribute && e.target.getAttribute('data-f'); if (!f) return;
+  if (f === 'sid') { var d = e.target.value.replace(/\D/g, '').slice(0, 9); if (d !== e.target.value) e.target.value = d; S.sid = d; }
+  else if (f === 'name') S.name = e.target.value;
+  if (S.err) { S.err = ''; var el = document.getElementById('err'); if (el) el.innerHTML = ''; }
+});
+
+/* 화면 크기에 맞춰 통째로 줄이거나 키운다 */
+function fit() { var k = Math.min(window.innerWidth / 768, window.innerHeight / 1024); var t = 'translateX(-50%) scale(' + k + ')'; var s = document.getElementById('stage').style; s.webkitTransform = t; s.transform = t; }
+window.addEventListener('resize', fit); window.addEventListener('orientationchange', function () { setTimeout(fit, 300); }); fit();
+render();
+</script>
+</body>
+</html>
